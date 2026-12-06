@@ -155,7 +155,8 @@ def compute_auc(fpr, tpr):
     Hint: The trapezoidal rule for area:
           AUC = sum over i of: (fpr[i+1] - fpr[i]) * (tpr[i+1] + tpr[i]) / 2
 
-    Or use numpy's trapz function: np.trapz(tpr, fpr)
+    Or use numpy's built-in: np.trapezoid(tpr, fpr)
+    (named np.trapz before NumPy 2.0; the old name now prints a warning)
     """
     # YOUR CODE HERE
     # --------------
@@ -371,12 +372,27 @@ def main():
     # END YOUR CODE
 
     # Step 5: Threshold analysis
-    print("\n[5] Threshold analysis:")
+    print("\n[5] Threshold analysis (Logistic Regression):")
     print("-" * 40)
+    # PROVIDED: carve a VALIDATION set out of the TRAINING data (20%).
+    # We choose the threshold here, NOT on the test set. If the test set
+    # picked the threshold, the test F1 we report would be too optimistic
+    # (we'd be grading ourselves on the answers we tuned to).
+    rng = np.random.RandomState(0)
+    perm = rng.permutation(len(y_train))
+    n_val = len(y_train) // 5
+    val_idx, fit_idx = perm[:n_val], perm[n_val:]
+
     # YOUR CODE HERE
     # --------------
-    # Find best threshold for F1 score for the better model
-    # Compare performance at threshold=0.5 vs optimal threshold
+    # 1. Train a NEW LogisticRegression(max_iter=1000) on the fit rows:
+    #      X_train[fit_idx], y_train[fit_idx]
+    # 2. Get its spam probabilities on the validation rows (X_train[val_idx])
+    #    and use find_best_threshold(y_train[val_idx], val_proba, metric='f1')
+    #    to choose the threshold.
+    # 3. Now use the TEST set, once: with lr_clf's test probabilities (from
+    #    Step 4), report precision, recall and F1 at threshold 0.5 and at your
+    #    chosen threshold.
 
     # --------------
     # END YOUR CODE
@@ -403,7 +419,7 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
+
 # =============================================================================
 # CRITICAL THINKING QUESTIONS
 # =============================================================================
