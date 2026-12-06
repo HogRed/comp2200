@@ -283,35 +283,47 @@ class DecisionStump:
 # PART 5: SKLEARN EXPLORATION
 # =============================================================================
 
-def explore_tree_depth(X_train, X_val, y_train, y_val):
+def explore_tree_depth(X_train, y_train, n_repeats=20):
     """
     Explore how tree depth affects training and validation accuracy.
 
-    Train decision trees with max_depth from 1 to 10.
-    Plot training accuracy and validation accuracy vs. depth.
+    Iris is small: a single validation split would hold only ~20 flowers, so
+    its accuracy jumps around from split to split. Instead we split the
+    TRAINING data 80/20 into fit/validation sets many times (n_repeats
+    different random splits) and AVERAGE the accuracies. Repeating and
+    averaging is the core idea behind cross-validation (coming soon!).
 
-    NOTE: We use a VALIDATION set here (not the test set) so we can
-    pick the best depth without biasing our final test evaluation.
-    The test set stays untouched until our very last evaluation.
+    The test set is never touched here. It is used once, at the very end.
 
     Returns
     -------
-    tuple (depths, train_accs, val_accs)
+    tuple (depths, train_accs, val_accs), accuracies averaged over the repeats
     """
     depths = range(1, 11)
-    train_accs = []
-    val_accs = []
+    train_accs = np.zeros(len(depths))
+    val_accs = np.zeros(len(depths))
 
-    for depth in depths:
-        # TODO: Train a DecisionTreeClassifier with this max_depth
-        # Compute and store training accuracy
-        # Compute and store validation accuracy
-        pass
+    for seed in range(n_repeats):
+        # PROVIDED: a fresh random fit/validation split of the training data
+        X_fit, X_val, y_fit, y_val = train_test_split(
+            X_train, y_train, test_size=0.2, random_state=seed, stratify=y_train
+        )
+
+        for i, depth in enumerate(depths):
+            # TODO: Train a DecisionTreeClassifier(max_depth=depth, random_state=42)
+            #       on (X_fit, y_fit)
+            # Add its training accuracy (on X_fit, y_fit) to train_accs[i]
+            # Add its validation accuracy (on X_val, y_val) to val_accs[i]
+            pass
+
+    # Average over the repeats
+    train_accs /= n_repeats
+    val_accs /= n_repeats
 
     # Plot results
     plt.figure(figsize=(10, 6))
     plt.plot(depths, train_accs, 'b-o', label='Training Accuracy')
-    plt.plot(depths, val_accs, 'r-o', label='Validation Accuracy')
+    plt.plot(depths, val_accs, 'r-o', label=f'Validation Accuracy (avg of {n_repeats} splits)')
     plt.xlabel('Max Depth')
     plt.ylabel('Accuracy')
     plt.title('Effect of Tree Depth on Accuracy')
@@ -402,29 +414,18 @@ def main():
     print(f"Classes: {len(class_names)} - {class_names}")
 
     # -------------------------------------------------------------------------
-    # Split data into train, validation, and test sets
+    # Split data: 70% training, 30% test
     # -------------------------------------------------------------------------
-    # WHY THREE SPLITS?
-    # - Training set: used to fit the model
-    # - Validation set: used to choose hyperparameters (like tree depth)
-    # - Test set: used ONCE at the end for a fair, unbiased accuracy estimate
-    #
-    # If we used the test set to pick the best depth AND to report accuracy,
-    # we'd be "peeking" at the test data during model selection, giving us
-    # an overly optimistic estimate of how well we'd do on truly unseen data.
+    # The TEST set is set aside now and used ONCE, at the very end, for a fair
+    # estimate of real-world accuracy. To choose the tree depth (Part 5) we
+    # carve VALIDATION sets out of the training data instead. If we picked the
+    # depth with the test set, we'd be "peeking", and the final test accuracy
+    # would be overly optimistic.
     # -------------------------------------------------------------------------
-
-    # First split: 70% train+val, 30% test
-    X_trainval, X_test, y_trainval, y_test = train_test_split(
+    X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.3, random_state=42, stratify=y
     )
-
-    # Second split: from the 70%, take ~21% as validation (~15% of total)
-    X_train, X_val, y_train, y_val = train_test_split(
-        X_trainval, y_trainval, test_size=0.2, random_state=42, stratify=y_trainval
-    )
-
-    print(f"\nTrain size: {len(X_train)}, Val size: {len(X_val)}, Test size: {len(X_test)}")
+    print(f"\nTrain size: {len(X_train)}, Test size: {len(X_test)}")
 
     # -------------------------------------------------------------------------
     # PART 1: Test impurity functions
@@ -513,22 +514,21 @@ def main():
     print("PART 5: SKLEARN EXPLORATION")
     print("=" * 60)
 
-    # Explore depth effect (using validation set to pick best depth)
+    # Explore depth effect (validation splits come from the TRAINING data)
     print("\nAnalyzing effect of tree depth...")
-    depths, train_accs, val_accs = explore_tree_depth(X_train, X_val, y_train, y_val)
+    depths, train_accs, val_accs = explore_tree_depth(X_train, y_train)
 
-    # Find optimal depth using VALIDATION accuracy (not test!)
-    best_depth = depths[np.argmax(val_accs)]
-    print(f"\nBest depth based on validation accuracy: {best_depth}")
+    # Find optimal depth using AVERAGE VALIDATION accuracy (not test!)
+    best_depth = list(depths)[int(np.argmax(val_accs))]
+    print(f"\nBest depth based on average validation accuracy: {best_depth}")
 
-    # Train final tree with optimal depth
+    # Train final tree with optimal depth on ALL the training data
     print(f"\nTraining tree with max_depth={best_depth}...")
     clf = DecisionTreeClassifier(max_depth=best_depth, random_state=42)
     clf.fit(X_train, y_train)
 
-    print(f"  Training accuracy:   {clf.score(X_train, y_train):.4f}")
-    print(f"  Validation accuracy: {clf.score(X_val, y_val):.4f}")
-    print(f"  Test accuracy:       {clf.score(X_test, y_test):.4f}")
+    print(f"  Training accuracy: {clf.score(X_train, y_train):.4f}")
+    print(f"  Test accuracy:     {clf.score(X_test, y_test):.4f}")
     print("  (Test accuracy is our unbiased estimate of real-world performance)")
 
     # Visualize tree
