@@ -39,6 +39,7 @@ Lecture slides and assignment handouts are posted on Canvas.
 Classic papers we read during the course (follow the links — they are not stored in this repo):
 
 - **AdaBoost (module 8):** Y. Freund and R. E. Schapire, "A Decision-Theoretic Generalization of On-Line Learning and an Application to Boosting," *Journal of Computer and System Sciences* 55(1), 1997. <https://doi.org/10.1006/jcss.1997.1504>
+- **Support Vector Machines (module 11):** V. N. Vapnik, *The Nature of Statistical Learning Theory*, Springer, 1995. Chapter 5, "Constructing Learning Algorithms," §5.4–5.8 (pp. 127–149). <https://doi.org/10.1007/978-1-4757-2440-0_6> (book chapter: check the Harding library for access)
 - **The Perceptron (module 12):** F. Rosenblatt, "The Perceptron: A Probabilistic Model for Information Storage and Organization in the Brain," *Psychological Review* 65(6), 1958. <https://doi.org/10.1037/h0042519>
 - **K-Means (module 13):** S. Lloyd, "Least Squares Quantization in PCM," *IEEE Transactions on Information Theory* 28(2), 1982. <https://doi.org/10.1109/TIT.1982.1056489> (free copy: <https://hal.science/hal-04614938>)
 
