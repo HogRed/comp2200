@@ -7,7 +7,7 @@ The course takes an intuition-first approach to machine learning, helping studen
 - **From-scratch Python starters** that avoid "magic" ML functions — you build the algorithm, then check it against scikit-learn
 - **Visual, well-commented class notebooks** designed to build strong intuition
 - **Module-organized content** that follows the flow of the course
-- **Setup guides** to get your environment working
+- **Setup guides** ([Git & GitHub](SETUP_GIT_GITHUB.md), [Python & VS Code](SETUP_PYTHON_VSCODE.md)) to get your environment working
 
 The goal is to help you see ML not just as code, but as a set of interconnected mathematical ideas — each grounded in vectors, matrices, and the geometry behind data.
 
@@ -30,7 +30,6 @@ The goal is to help you see ML not just as code, but as a set of interconnected 
 | `module_11/` | Support vector machines | `svm_skeleton.py` |
 | `module_12/` | Neural networks | `hw_neural_networks.py` |
 | `module_13/` | K-Means clustering | `kmeans_starter.py` |
-| `final_project_example/` | A worked final-project example | `final_project_example.py` |
 
 Lecture slides and assignment handouts are posted on Canvas.
 
@@ -43,9 +42,11 @@ Classic papers we read during the course (follow the links — they are not stor
 - **The Perceptron (module 12):** F. Rosenblatt, "The Perceptron: A Probabilistic Model for Information Storage and Organization in the Brain," *Psychological Review* 65(6), 1958. <https://doi.org/10.1037/h0042519>
 - **K-Means (module 13):** S. Lloyd, "Least Squares Quantization in PCM," *IEEE Transactions on Information Theory* 28(2), 1982. <https://doi.org/10.1109/TIT.1982.1056489> (free copy: <https://hal.science/hal-04614938>)
 
-### Final project dataset
+### Final project
 
-`final_project_example.py` uses the [Sleep Health and Daily Performance dataset](https://www.kaggle.com/datasets/mohankrishnathalla/sleep-health-and-daily-performance-dataset) from Kaggle. Download `sleep_health_dataset.csv` and save it inside `final_project_example/` before running the script.
+The final project instructions are posted on **Canvas**, along with a worked example.
+
+> **The example is only an example.** It shows the *shape* of a finished project (a dataset, a model, and an honest evaluation), not a template to copy. Your project should use your own dataset, your own question, and your own analysis.
 
 ---
 
@@ -102,12 +103,12 @@ Teams use **one** private repo (one teammate's `comp2200-work`):
 
 ## Environment & Setup
 
-This course uses a small, consistent set of Python libraries, so you can focus on the ideas instead of fighting installations. See also the setup guides in this folder:
-`Getting Setup with Python and VS Code.pdf` and `Student Guide_ Setting Up Your ML Development Environment.pdf`.
+This course uses a small, consistent set of Python libraries, so you can focus on the ideas instead of fighting installations. Start with the two setup guides:
+[Setting Up Git and GitHub](SETUP_GIT_GITHUB.md) and [Getting Set Up with Python and VS Code](SETUP_PYTHON_VSCODE.md).
 
 ### Recommended Python version
 
-**Python 3.10 – 3.12.** Newer versions may work, but can sometimes cause compatibility issues with scientific libraries.
+**Python 3.12 or newer.** If `pip install` fails on a brand-new Python release, the scientific libraries may not support it yet. Install the previous Python version instead.
 
 ### Virtual environment (highly recommended)
 

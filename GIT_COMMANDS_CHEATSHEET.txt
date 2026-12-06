@@ -143,19 +143,25 @@ git stash pop
 
 
 
-TEAM WORKFLOWS (Advanced, Real-World Git)
-When you start collaborating deeply.
+COURSE WORKFLOW (Two Remotes: origin + backup)
+Do NOT fork the course repo -- a fork of a public repo is public.
 ------------------------------------------
-# Fork a repo on GitHub (done in browser)
+# One-time setup: point "backup" at YOUR private comp2200-work repo
+git remote add backup https://github.com/YOUR-USERNAME/comp2200-work.git
+git push -u backup main
 
-# Add original repo as upstream
-git remote add upstream <repo-url>
+# Check your remotes (origin = course repo, backup = your private repo)
+git remote -v
 
-# Fetch updates from upstream
-git fetch upstream
+# Get the newest course files
+git switch main
+git pull origin main
 
-# Merge upstream changes locally
-git merge upstream/main
+# Start an assignment on its own branch, then push it to YOUR repo
+git switch -c hw-assignment-name
+git push -u backup hw-assignment-name
+
+# Then open a Pull Request into main on your private repo and merge it
 
 
 
