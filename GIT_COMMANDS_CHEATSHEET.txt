@@ -1,0 +1,174 @@
+GIT COMMANDS CHEATSHEET (Dr. Faith)
+
+SETUP
+------------------------------------------
+# Check Git version
+git --version
+
+# Configure your name and email (do this once per machine)
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+
+# View current configuration
+git config --list
+
+
+
+CLONING AND NAVIGATING
+------------------------------------------
+# Clone a remote repository to your machine
+git clone https://github.com/HogRed/comp2200.git
+
+# Move into the project directory
+cd comp2200
+
+# Check what branch you're on
+git branch
+
+
+
+TRACKING CHANGES
+------------------------------------------
+# See what’s been changed
+git status
+
+# Stage a specific file
+git add filename.py
+
+# Stage everything in the folder
+git add .
+
+# Commit your staged changes
+git commit -m "Add new file or description of changes"
+
+# View commit history
+git log --oneline
+
+
+
+PUSHING AND PULLING
+------------------------------------------
+# Push local commits to GitHub
+git push origin main
+
+# Pull new changes from GitHub
+git pull origin main
+
+
+
+BRANCHING
+------------------------------------------
+# Create a new branch
+git branch new-feature
+
+# Switch to that branch
+git checkout new-feature
+
+# Merge a branch into main
+git checkout main
+git merge new-feature
+
+
+
+CLEANUP AND SAFETY
+------------------------------------------
+# Undo unstaged changes (go back to last commit)
+git checkout -- filename.py
+
+# Unstage a file (but keep local changes)
+git reset HEAD filename.py
+
+# Remove a file from tracking
+git rm filename.py
+
+# Delete a branch
+git branch -d new-feature
+
+
+
+COMMON PATTERNS
+------------------------------------------
+# First-time workflow
+git clone <repo>
+# edit files
+git add .
+git commit -m "Your message"
+git push origin main
+
+# Regular sync before working
+git pull origin main
+
+# Fix rejected push (merge remote changes)
+git pull origin main
+# resolve conflicts if needed
+git push origin main
+
+
+
+PRO TIPS
+------------------------------------------
+Always pull before pushing to make sure your local version
+matches the GitHub version.
+
+Commit often.
+
+Use clear messages.
+
+Git is a time machine, not a trap.
+
+
+INTERMEDIATE COMMANDS
+These are not required early, but very useful as you grow.
+------------------------------------------
+# See which remote repos are connected
+git remote -v
+
+# Rename a branch
+git branch -m old-name new-name
+
+# Show differences between versions
+git diff
+
+# Show differences for staged files
+git diff --staged
+
+# Temporarily save unfinished work
+git stash
+
+# View stashed changes
+git stash list
+
+# Re-apply stashed changes
+git stash pop
+
+
+
+TEAM WORKFLOWS (Advanced, Real-World Git)
+When you start collaborating deeply.
+------------------------------------------
+# Fork a repo on GitHub (done in browser)
+
+# Add original repo as upstream
+git remote add upstream <repo-url>
+
+# Fetch updates from upstream
+git fetch upstream
+
+# Merge upstream changes locally
+git merge upstream/main
+
+
+
+DEBUGGING GIT (When Things Look Scary)
+------------------------------------------
+# What is my current state?
+git status
+
+# What branch am I on?
+git branch
+
+# What changed?
+git diff
+
+# What did I last commit?
+git log --oneline

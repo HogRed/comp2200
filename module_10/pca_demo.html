@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PCA Explorer | COMP-2200</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            color: #2c3e50;
+            background: #fff;
+            line-height: 1.5;
+        }
+        header {
+            background: #2c3e6b;
+            color: #fff;
+            padding: 24px 32px;
+            text-align: center;
+        }
+        header h1 { font-size: 24px; font-weight: 600; margin-bottom: 4px; }
+        header p { font-size: 14px; opacity: 0.85; }
+        main { max-width: 960px; margin: 0 auto; padding: 24px 20px 60px; }
+        section {
+            margin-bottom: 48px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            background: #f7f9fc;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .section-num {
+            width: 32px; height: 32px; border-radius: 50%;
+            background: #2c3e6b; color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 15px; flex-shrink: 0;
+        }
+        .section-header h2 { font-size: 18px; font-weight: 600; }
+        .section-body { padding: 20px; }
+        .hint-box {
+            border-left: 4px solid #3498db;
+            background: #ebf5fb;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            font-size: 13.5px;
+            border-radius: 0 4px 4px 0;
+        }
+        .canvas-row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .canvas-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .canvas-wrap label {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #555;
+        }
+        canvas {
+            background: #fafafa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: crosshair;
+        }
+        .controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+            align-items: center;
+            justify-content: center;
+        }
+        button {
+            padding: 6px 14px;
+            font-size: 13px;
+            border: 1px solid #bbb;
+            border-radius: 4px;
+            background: #fff;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        button:hover { background: #f0f0f0; }
+        button.active {
+            background: #2c3e6b;
+            color: #fff;
+            border-color: #2c3e6b;
+        }
+        .readout {
+            margin-top: 12px;
+            background: #1e1e2e;
+            color: #a6e3a1;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            padding: 10px 14px;
+            border-radius: 4px;
+            white-space: pre;
+            overflow-x: auto;
+        }
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .slider-group input[type="range"] { width: 140px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Interactive PCA Explorer</h1>
+    <p>COMP-2200: Intro to Machine Learning &mdash; Joe Faith, D.Eng. &mdash; Harding University</p>
+</header>
+<main>
+
+<!-- ====== SECTION 1 ====== -->
+<section>
+    <div class="section-header">
+        <div class="section-num">1</div>
+        <h2>Find the Direction of Maximum Variance</h2>
+    </div>
+    <div class="section-body">
+        <div class="hint-box">
+            Drag the arrow to rotate it. PCA picks the direction that maximizes the spread of projected points. Can you find it?
+        </div>
+        <div class="canvas-row">
+            <canvas id="c1" width="500" height="400"></canvas>
+        </div>
+        <div class="controls">
+            <button onclick="s1ShowAnswer()">Show PC1</button>
+            <button onclick="s1NewData()">New Data</button>
+            <button onclick="s1LectureData()">Lecture Example</button>
+        </div>
+        <div id="r1" class="readout"></div>
+    </div>
+</section>
+
+<!-- ====== SECTION 2 ====== -->
+<section>
+    <div class="section-header">
+        <div class="section-num">2</div>
+        <h2>Eigenvectors and the Covariance Ellipse</h2>
+    </div>
+    <div class="section-body">
+        <div class="hint-box">
+            The eigenvectors of the covariance matrix are the axes of the ellipse. They are always perpendicular. The eigenvalues tell you how stretched each axis is.
+        </div>
+        <div class="canvas-row">
+            <canvas id="c2" width="500" height="400"></canvas>
+        </div>
+        <div class="controls">
+            <button onclick="s2NewData()">New Data</button>
+            <button onclick="s2LectureData()">Lecture Example</button>
+            <label class="slider-group">
+                <input type="checkbox" id="s2Ellipse" checked onchange="s2Render()"> Show ellipse
+            </label>
+        </div>
+        <div id="r2" class="readout"></div>
+    </div>
+</section>
+
+<!-- ====== SECTION 3 ====== -->
+<section>
+    <div class="section-header">
+        <div class="section-num">3</div>
+        <h2>Projection and Reconstruction</h2>
+    </div>
+    <div class="section-body">
+        <div class="hint-box">
+            When we keep only PC1, we lose some information &mdash; but the overall structure is preserved. Toggle between 1 and 2 components to see the difference. Drag points to explore!
+        </div>
+        <div class="canvas-row">
+            <div class="canvas-wrap">
+                <label>Original + Projection</label>
+                <canvas id="c3a" width="440" height="380"></canvas>
+            </div>
+            <div class="canvas-wrap">
+                <label>Reconstructed</label>
+                <canvas id="c3b" width="440" height="380"></canvas>
+            </div>
+        </div>
+        <div class="controls">
+            <button id="s3btn1" class="active" onclick="s3SetK(1)">Keep PC1 only</button>
+            <button id="s3btn2" onclick="s3SetK(2)">Keep PC1 + PC2</button>
+            <button onclick="s3NewData()">New Data</button>
+        </div>
+        <div id="r3" class="readout"></div>
+    </div>
+</section>
+
+<!-- ====== SECTION 4 ====== -->
+<section>
+    <div class="section-header">
+        <div class="section-num">4</div>
+        <h2>Why Scaling Matters</h2>
+    </div>
+    <div class="section-body">
+        <div class="hint-box">
+            Without scaling, the feature with the largest range dominates PC1. After z-score standardization, PCA finds directions based on correlation, not scale. Try cranking up the scale multiplier!
+        </div>
+        <div class="canvas-row">
+            <div class="canvas-wrap">
+                <label>Unscaled</label>
+                <canvas id="c4a" width="440" height="380"></canvas>
+            </div>
+            <div class="canvas-wrap">
+                <label>Z-Score Scaled</label>
+                <canvas id="c4b" width="440" height="380"></canvas>
+            </div>
+        </div>
+        <div class="controls">
+            <label class="slider-group">
+                Feature 1 scale:
+                <input type="range" id="s4Scale" min="1" max="50" value="1" oninput="s4Update()">
+                <span id="s4ScaleVal">1x</span>
+            </label>
+            <button onclick="s4Reset()">Reset</button>
+        </div>
+        <div id="r4" class="readout"></div>
+    </div>
+</section>
+
+</main>
+
+<script>
+// =========================================================================
+// LINEAR ALGEBRA UTILITIES (2x2, mirrors homework formulas)
+// =========================================================================
+const LA = {
+    mean(pts) {
+        const n = pts.length;
+        let mx = 0, my = 0;
+        for (const [x, y] of pts) { mx += x; my += y; }
+        return [mx / n, my / n];
+    },
+    center(pts) {
+        const [mx, my] = this.mean(pts);
+        return { centered: pts.map(([x, y]) => [x - mx, y - my]), mean: [mx, my] };
+    },
+    cov(pts) {
+        // C = (1/(n-1)) * Xc^T @ Xc  — same formula as homework
+        const { centered } = this.center(pts);
+        const n = centered.length;
+        let s00 = 0, s01 = 0, s11 = 0;
+        for (const [x, y] of centered) {
+            s00 += x * x; s01 += x * y; s11 += y * y;
+        }
+        const d = n - 1;
+        return [[s00 / d, s01 / d], [s01 / d, s11 / d]];
+    },
+    eigen2x2(m) {
+        // Analytical eigendecomposition for 2x2 symmetric matrix
+        const a = m[0][0], b = m[0][1], c = m[1][1];
+        const tr = a + c;
+        const det = a * c - b * b;
+        const disc = Math.sqrt(Math.max(0, (tr / 2) ** 2 - det));
+        const l1 = tr / 2 + disc;
+        const l2 = tr / 2 - disc;
+        let v1, v2;
+        if (Math.abs(b) > 1e-12) {
+            v1 = [l1 - c, b];
+            v2 = [l2 - c, b];
+        } else {
+            v1 = a >= c ? [1, 0] : [0, 1];
+            v2 = a >= c ? [0, 1] : [1, 0];
+        }
+        // Normalize
+        const norm = v => { const len = Math.hypot(...v); return [v[0] / len, v[1] / len]; };
+        v1 = norm(v1); v2 = norm(v2);
+        // Convention: first nonzero component positive
+        if (v1[0] < 0 || (v1[0] === 0 && v1[1] < 0)) { v1 = [-v1[0], -v1[1]]; }
+        if (v2[0] < 0 || (v2[0] === 0 && v2[1] < 0)) { v2 = [-v2[0], -v2[1]]; }
+        return { eigenvalues: [l1, l2], eigenvectors: [v1, v2] };
+    },
+    pca(pts) {
+        const { centered, mean } = this.center(pts);
+        const covM = this.cov(pts);
+        const { eigenvalues, eigenvectors } = this.eigen2x2(covM);
+        const total = eigenvalues[0] + eigenvalues[1];
+        const evr = total > 0 ? [eigenvalues[0] / total, eigenvalues[1] / total] : [0.5, 0.5];
+        return { mean, eigenvalues, eigenvectors, evr, cov: covM };
+    },
+    project(pt, vec) {
+        return pt[0] * vec[0] + pt[1] * vec[1];
+    },
+    zScale(pts) {
+        const [mx, my] = this.mean(pts);
+        const n = pts.length;
+        let sx = 0, sy = 0;
+        for (const [x, y] of pts) { sx += (x - mx) ** 2; sy += (y - my) ** 2; }
+        sx = Math.sqrt(sx / n); sy = Math.sqrt(sy / n);
+        if (sx < 1e-12) sx = 1;
+        if (sy < 1e-12) sy = 1;
+        return pts.map(([x, y]) => [(x - mx) / sx, (y - my) / sy]);
+    },
+    projVariance(pts, dir) {
+        const { centered } = this.center(pts);
+        const projs = centered.map(p => this.project(p, dir));
+        const m = projs.reduce((a, b) => a + b, 0) / projs.length;
+        return projs.reduce((a, v) => a + (v - m) ** 2, 0) / (projs.length - 1);
+    }
+};
+
+// =========================================================================
+// DATA GENERATION
+// =========================================================================
+function randn() {
+    // Box-Muller
+    const u1 = Math.random(), u2 = Math.random();
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+function genCorrelated(n = 30) {
+    const angle = Math.random() * Math.PI;
+    const s1 = 1.5 + Math.random() * 2;
+    const s2 = 0.3 + Math.random() * 0.5;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    return Array.from({ length: n }, () => {
+        const z1 = randn() * s1, z2 = randn() * s2;
+        return [cos * z1 - sin * z2, sin * z1 + cos * z2];
+    });
+}
+
+function lectureData() {
+    return [[4, 2], [6, 4], [8, 6], [10, 8]];
+}
+
+function scalingBaseData(n = 30) {
+    // Two correlated features with moderate range
+    const angle = 0.7;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    return Array.from({ length: n }, () => {
+        const z1 = randn() * 1.5, z2 = randn() * 1.0;
+        return [cos * z1 - sin * z2 + 5, sin * z1 + cos * z2 + 5];
+    });
+}
+
+// =========================================================================
+// DRAWING UTILITIES
+// =========================================================================
+function makeBounds(pts, pad = 0.15) {
+    let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+    for (const [x, y] of pts) {
+        if (x < xmin) xmin = x; if (x > xmax) xmax = x;
+        if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+    }
+    const dx = (xmax - xmin) || 1, dy = (ymax - ymin) || 1;
+    const p = Math.max(dx, dy) * pad;
+    return { xmin: xmin - p, xmax: xmax + p, ymin: ymin - p, ymax: ymax + p };
+}
+
+function mapper(bounds, w, h, margin = 40) {
+    const sx = (w - 2 * margin) / (bounds.xmax - bounds.xmin);
+    const sy = (h - 2 * margin) / (bounds.ymax - bounds.ymin);
+    const s = Math.min(sx, sy);
+    const ox = margin + ((w - 2 * margin) - s * (bounds.xmax - bounds.xmin)) / 2;
+    const oy = margin + ((h - 2 * margin) - s * (bounds.ymax - bounds.ymin)) / 2;
+    return {
+        toCanvas(x, y) {
+            return [ox + (x - bounds.xmin) * s, h - oy - (y - bounds.ymin) * s];
+        },
+        toData(cx, cy) {
+            return [(cx - ox) / s + bounds.xmin, (h - cy - oy) / s + bounds.ymin];
+        },
+        scale: s
+    };
+}
+
+function drawPoints(ctx, pts, map, color = '#3498db', r = 5) {
+    ctx.fillStyle = color;
+    for (const [x, y] of pts) {
+        const [cx, cy] = map.toCanvas(x, y);
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    }
+}
+
+function drawArrow(ctx, map, from, to, color, lw = 2.5) {
+    const [x1, y1] = map.toCanvas(from[0], from[1]);
+    const [x2, y2] = map.toCanvas(to[0], to[1]);
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const headLen = 12;
+    ctx.strokeStyle = color; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(angle - 0.4), y2 - headLen * Math.sin(angle - 0.4));
+    ctx.lineTo(x2 - headLen * Math.cos(angle + 0.4), y2 - headLen * Math.sin(angle + 0.4));
+    ctx.closePath(); ctx.fill();
+}
+
+function drawLine(ctx, map, from, to, color, lw = 1, dash = []) {
+    const [x1, y1] = map.toCanvas(from[0], from[1]);
+    const [x2, y2] = map.toCanvas(to[0], to[1]);
+    ctx.strokeStyle = color; ctx.lineWidth = lw;
+    ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.setLineDash([]);
+}
+
+function drawEllipse(ctx, map, center, vecs, vals, color) {
+    const n = 80;
+    const r1 = 2 * Math.sqrt(vals[0]);
+    const r2 = 2 * Math.sqrt(Math.max(0, vals[1]));
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.3; ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+        const t = (2 * Math.PI * i) / n;
+        const x = center[0] + r1 * Math.cos(t) * vecs[0][0] + r2 * Math.sin(t) * vecs[1][0];
+        const y = center[1] + r1 * Math.cos(t) * vecs[0][1] + r2 * Math.sin(t) * vecs[1][1];
+        const [cx, cy] = map.toCanvas(x, y);
+        i === 0 ? ctx.moveTo(cx, cy) : ctx.lineTo(cx, cy);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1; ctx.stroke();
+}
+
+function clearCanvas(canvas) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    return ctx;
+}
+
+function drawAxesLight(ctx, map, bounds, w, h) {
+    // Draw light grid axes through 0,0 if visible
+    ctx.strokeStyle = '#ccc'; ctx.lineWidth = 1;
+    const [zx, zy] = map.toCanvas(0, 0);
+    if (zx > 30 && zx < w - 10) {
+        ctx.beginPath(); ctx.moveTo(zx, 10); ctx.lineTo(zx, h - 10); ctx.stroke();
+    }
+    if (zy > 10 && zy < h - 30) {
+        ctx.beginPath(); ctx.moveTo(10, zy); ctx.lineTo(w - 10, zy); ctx.stroke();
+    }
+}
+
+// =========================================================================
+// SECTION 1: Find the Direction of Maximum Variance
+// =========================================================================
+let s1Data, s1Angle, s1Dragging = false, s1Found = false;
+
+function s1Init() {
+    s1Data = genCorrelated();
+    s1Angle = 0;
+    s1Found = false;
+    s1Render();
+}
+
+function s1Render() {
+    const canvas = document.getElementById('c1');
+    const ctx = clearCanvas(canvas);
+    const w = canvas.width, h = canvas.height;
+    const bounds = makeBounds(s1Data);
+    const map = mapper(bounds, w, h);
+    const [mx, my] = LA.mean(s1Data);
+    const pca = LA.pca(s1Data);
+
+    drawAxesLight(ctx, map, bounds, w, h);
+    drawPoints(ctx, s1Data, map);
+
+    // Current direction arrow
+    const dir = [Math.cos(s1Angle), Math.sin(s1Angle)];
+    const arrowLen = Math.max(bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin) * 0.4;
+    const tip = [mx + dir[0] * arrowLen, my + dir[1] * arrowLen];
+    const tail = [mx - dir[0] * arrowLen, my - dir[1] * arrowLen];
+
+    // Draw projection lines
+    const { centered } = LA.center(s1Data);
+    for (let i = 0; i < s1Data.length; i++) {
+        const proj = LA.project(centered[i], dir);
+        const px = mx + proj * dir[0], py = my + proj * dir[1];
+        drawLine(ctx, map, s1Data[i], [px, py], 'rgba(200,80,80,0.25)', 1, [3, 3]);
+    }
+
+    drawLine(ctx, map, tail, tip, '#c0392b', 1.5, []);
+    drawArrow(ctx, map, mx > tip[0] ? tail : [mx, my], mx > tip[0] ? [mx, my] : tip, '#c0392b', 2.5);
+
+    // Drag handle
+    const [tipCx, tipCy] = map.toCanvas(tip[0], tip[1]);
+    ctx.fillStyle = s1Found ? '#27ae60' : '#c0392b';
+    ctx.beginPath(); ctx.arc(tipCx, tipCy, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('↻', tipCx, tipCy);
+
+    // Compute variance along current direction
+    const curVar = LA.projVariance(s1Data, dir);
+    const totalVar = pca.eigenvalues[0] + pca.eigenvalues[1];
+    const pct = totalVar > 0 ? (curVar / totalVar * 100) : 0;
+    const maxPct = totalVar > 0 ? (pca.eigenvalues[0] / totalVar * 100) : 0;
+
+    // Check if close to PC1
+    const dot = Math.abs(dir[0] * pca.eigenvectors[0][0] + dir[1] * pca.eigenvectors[0][1]);
+    s1Found = dot > 0.99;
+
+    const readout = document.getElementById('r1');
+    let txt = `Projected Variance: ${curVar.toFixed(3)}    (${pct.toFixed(1)}% of total)\n`;
+    txt += `Maximum Possible:   ${pca.eigenvalues[0].toFixed(3)}    (${maxPct.toFixed(1)}% of total)`;
+    if (s1Found) txt += `\n\n✓ You found PC1!  This is the eigenvector with the largest eigenvalue.`;
+    readout.textContent = txt;
+}
+
+function s1ShowAnswer() {
+    const pca = LA.pca(s1Data);
+    s1Angle = Math.atan2(pca.eigenvectors[0][1], pca.eigenvectors[0][0]);
+    s1Render();
+}
+function s1NewData() { s1Data = genCorrelated(); s1Angle = 0; s1Found = false; s1Render(); }
+function s1LectureData() { s1Data = lectureData(); s1Angle = 0; s1Found = false; s1Render(); }
+
+(function () {
+    const canvas = document.getElementById('c1');
+    canvas.addEventListener('mousedown', e => {
+        s1Dragging = true;
+        s1HandleDrag(e);
+    });
+    canvas.addEventListener('mousemove', e => { if (s1Dragging) s1HandleDrag(e); });
+    canvas.addEventListener('mouseup', () => s1Dragging = false);
+    canvas.addEventListener('mouseleave', () => s1Dragging = false);
+
+    function s1HandleDrag(e) {
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+        const bounds = makeBounds(s1Data);
+        const map = mapper(bounds, canvas.width, canvas.height);
+        const [mx, my] = LA.mean(s1Data);
+        const [mcx, mcy] = map.toCanvas(mx, my);
+        s1Angle = Math.atan2(-(cy - mcy), cx - mcx);  // canvas y is flipped
+        s1Render();
+    }
+})();
+
+// =========================================================================
+// SECTION 2: Eigenvectors and Covariance Ellipse
+// =========================================================================
+let s2Data;
+
+function s2Init() {
+    s2Data = genCorrelated();
+    s2Render();
+}
+
+function s2Render() {
+    const canvas = document.getElementById('c2');
+    const ctx = clearCanvas(canvas);
+    const w = canvas.width, h = canvas.height;
+    const bounds = makeBounds(s2Data);
+    const map = mapper(bounds, w, h);
+    const pca = LA.pca(s2Data);
+    const [mx, my] = pca.mean;
+
+    drawAxesLight(ctx, map, bounds, w, h);
+
+    // Ellipse
+    if (document.getElementById('s2Ellipse').checked) {
+        drawEllipse(ctx, map, pca.mean, pca.eigenvectors, pca.eigenvalues, '#8e44ad');
+    }
+
+    drawPoints(ctx, s2Data, map);
+
+    // PC arrows
+    const arrowLen = Math.max(bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin) * 0.35;
+    for (let i = 0; i < 2; i++) {
+        const v = pca.eigenvectors[i];
+        const color = i === 0 ? '#c0392b' : '#27ae60';
+        const len = arrowLen * (0.5 + 0.5 * pca.evr[i]);
+        const tip = [mx + v[0] * len, my + v[1] * len];
+        drawArrow(ctx, map, [mx, my], tip, color, 3);
+
+        // Label
+        const [lx, ly] = map.toCanvas(mx + v[0] * len * 1.15, my + v[1] * len * 1.15);
+        ctx.fillStyle = color; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`PC${i + 1} (${(pca.evr[i] * 100).toFixed(1)}%)`, lx, ly);
+    }
+
+    // Readout
+    const c = pca.cov;
+    const readout = document.getElementById('r2');
+    let txt = `Covariance Matrix:            Eigenvalues:         Explained Variance:\n`;
+    txt += `  | ${c[0][0].toFixed(3).padStart(8)}  ${c[0][1].toFixed(3).padStart(8)} |`;
+    txt += `     λ₁ = ${pca.eigenvalues[0].toFixed(4)}       PC1: ${(pca.evr[0] * 100).toFixed(1)}%\n`;
+    txt += `  | ${c[1][0].toFixed(3).padStart(8)}  ${c[1][1].toFixed(3).padStart(8)} |`;
+    txt += `     λ₂ = ${pca.eigenvalues[1].toFixed(4)}       PC2: ${(pca.evr[1] * 100).toFixed(1)}%`;
+    readout.textContent = txt;
+}
+
+function s2NewData() { s2Data = genCorrelated(); s2Render(); }
+function s2LectureData() { s2Data = lectureData(); s2Render(); }
+
+// =========================================================================
+// SECTION 3: Projection and Reconstruction
+// =========================================================================
+let s3Data, s3K = 1, s3Dragging = -1;
+
+function s3Init() {
+    s3Data = genCorrelated(20);
+    s3Render();
+}
+
+function s3SetK(k) {
+    s3K = k;
+    document.getElementById('s3btn1').classList.toggle('active', k === 1);
+    document.getElementById('s3btn2').classList.toggle('active', k === 2);
+    s3Render();
+}
+
+function s3Render() {
+    const pca = LA.pca(s3Data);
+    const [mx, my] = pca.mean;
+    const { centered } = LA.center(s3Data);
+
+    // Project & reconstruct
+    const projections = centered.map(p => {
+        const scores = pca.eigenvectors.slice(0, s3K).map(v => LA.project(p, v));
+        return scores;
+    });
+    const reconstructed = projections.map(scores => {
+        let rx = mx, ry = my;
+        for (let i = 0; i < scores.length; i++) {
+            rx += scores[i] * pca.eigenvectors[i][0];
+            ry += scores[i] * pca.eigenvectors[i][1];
+        }
+        return [rx, ry];
+    });
+
+    // Combine all points for consistent bounds
+    const allPts = [...s3Data, ...reconstructed];
+    const bounds = makeBounds(allPts, 0.2);
+
+    // Left canvas: original + projection lines
+    {
+        const canvas = document.getElementById('c3a');
+        const ctx = clearCanvas(canvas);
+        const w = canvas.width, h = canvas.height;
+        const map = mapper(bounds, w, h);
+        drawAxesLight(ctx, map, bounds, w, h);
+
+        // Draw PC direction line
+        const arrowLen = Math.max(bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin) * 0.45;
+        const v = pca.eigenvectors[0];
+        drawLine(ctx, map,
+            [mx - v[0] * arrowLen, my - v[1] * arrowLen],
+            [mx + v[0] * arrowLen, my + v[1] * arrowLen],
+            '#c0392b', 1.5, []);
+        if (s3K === 2) {
+            const v2 = pca.eigenvectors[1];
+            drawLine(ctx, map,
+                [mx - v2[0] * arrowLen, my - v2[1] * arrowLen],
+                [mx + v2[0] * arrowLen, my + v2[1] * arrowLen],
+                '#27ae60', 1.5, []);
+        }
+
+        // Projection lines to PC1
+        for (let i = 0; i < s3Data.length; i++) {
+            drawLine(ctx, map, s3Data[i], reconstructed[i], 'rgba(200,80,80,0.35)', 1, [3, 3]);
+        }
+
+        // Projected points on line
+        drawPoints(ctx, reconstructed, map, '#c0392b', 4);
+        drawPoints(ctx, s3Data, map, '#3498db', 5);
+    }
+
+    // Right canvas: original + reconstructed overlay
+    {
+        const canvas = document.getElementById('c3b');
+        const ctx = clearCanvas(canvas);
+        const w = canvas.width, h = canvas.height;
+        const map = mapper(bounds, w, h);
+        drawAxesLight(ctx, map, bounds, w, h);
+
+        // Error lines
+        for (let i = 0; i < s3Data.length; i++) {
+            drawLine(ctx, map, s3Data[i], reconstructed[i], 'rgba(230,126,34,0.5)', 1.5);
+        }
+
+        drawPoints(ctx, s3Data, map, '#3498db', 5);
+        drawPoints(ctx, reconstructed, map, '#e67e22', 5);
+
+        // Legend
+        ctx.font = '12px sans-serif'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#3498db'; ctx.fillText('● Original', 12, 20);
+        ctx.fillStyle = '#e67e22'; ctx.fillText('● Reconstructed', 12, 36);
+    }
+
+    // Readout
+    let mse = 0;
+    for (let i = 0; i < s3Data.length; i++) {
+        mse += (s3Data[i][0] - reconstructed[i][0]) ** 2 + (s3Data[i][1] - reconstructed[i][1]) ** 2;
+    }
+    mse /= s3Data.length;
+    const varRetained = pca.evr.slice(0, s3K).reduce((a, b) => a + b, 0) * 100;
+    const readout = document.getElementById('r3');
+    let txt = `Components kept: ${s3K}    Variance retained: ${varRetained.toFixed(1)}%    Reconstruction MSE: ${mse.toFixed(4)}`;
+    if (s3K === 2) txt += `\n\n✓ With both components, reconstruction is perfect (MSE ≈ 0). No information lost!`;
+    readout.textContent = txt;
+}
+
+function s3NewData() { s3Data = genCorrelated(20); s3Dragging = -1; s3Render(); }
+
+// Drag points in section 3
+(function () {
+    const canvas = document.getElementById('c3a');
+    canvas.addEventListener('mousedown', e => {
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+        const allPts = [...s3Data, ...s3Data]; // dummy for bounds
+        const bounds = makeBounds(allPts, 0.2);
+        const map = mapper(bounds, canvas.width, canvas.height);
+        // Find closest point
+        let best = -1, bestD = 15;
+        for (let i = 0; i < s3Data.length; i++) {
+            const [px, py] = map.toCanvas(s3Data[i][0], s3Data[i][1]);
+            const d = Math.hypot(cx - px, cy - py);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        s3Dragging = best;
+    });
+    canvas.addEventListener('mousemove', e => {
+        if (s3Dragging < 0) return;
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+        const allPts = [...s3Data];
+        const bounds = makeBounds(allPts, 0.2);
+        const map = mapper(bounds, canvas.width, canvas.height);
+        const [dx, dy] = map.toData(cx, cy);
+        s3Data[s3Dragging] = [dx, dy];
+        s3Render();
+    });
+    canvas.addEventListener('mouseup', () => s3Dragging = -1);
+    canvas.addEventListener('mouseleave', () => s3Dragging = -1);
+})();
+
+// =========================================================================
+// SECTION 4: Why Scaling Matters
+// =========================================================================
+let s4BaseData;
+
+function s4Init() {
+    s4BaseData = scalingBaseData();
+    s4Update();
+}
+
+function s4Update() {
+    const scale = parseFloat(document.getElementById('s4Scale').value);
+    document.getElementById('s4ScaleVal').textContent = scale + 'x';
+
+    // Apply scale to feature 1 only
+    const unscaled = s4BaseData.map(([x, y]) => [x * scale, y]);
+    const scaled = LA.zScale(unscaled);
+
+    const pcaU = LA.pca(unscaled);
+    const pcaS = LA.pca(scaled);
+
+    // Left canvas: unscaled
+    {
+        const canvas = document.getElementById('c4a');
+        const ctx = clearCanvas(canvas);
+        const w = canvas.width, h = canvas.height;
+        const bounds = makeBounds(unscaled);
+        const map = mapper(bounds, w, h);
+        drawAxesLight(ctx, map, bounds, w, h);
+        drawPoints(ctx, unscaled, map);
+
+        const [mx, my] = pcaU.mean;
+        const arrowLen = Math.max(bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin) * 0.35;
+        for (let i = 0; i < 2; i++) {
+            const v = pcaU.eigenvectors[i];
+            const color = i === 0 ? '#c0392b' : '#27ae60';
+            const tip = [mx + v[0] * arrowLen, my + v[1] * arrowLen];
+            drawArrow(ctx, map, [mx, my], tip, color, 2.5);
+        }
+    }
+
+    // Right canvas: scaled
+    {
+        const canvas = document.getElementById('c4b');
+        const ctx = clearCanvas(canvas);
+        const w = canvas.width, h = canvas.height;
+        const bounds = makeBounds(scaled);
+        const map = mapper(bounds, w, h);
+        drawAxesLight(ctx, map, bounds, w, h);
+        drawPoints(ctx, scaled, map);
+
+        const [mx, my] = pcaS.mean;
+        const arrowLen = Math.max(bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin) * 0.35;
+        for (let i = 0; i < 2; i++) {
+            const v = pcaS.eigenvectors[i];
+            const color = i === 0 ? '#c0392b' : '#27ae60';
+            const tip = [mx + v[0] * arrowLen, my + v[1] * arrowLen];
+            drawArrow(ctx, map, [mx, my], tip, color, 2.5);
+        }
+    }
+
+    // Readout
+    const readout = document.getElementById('r4');
+    let txt = `Unscaled PC1 loadings:           Scaled PC1 loadings:\n`;
+    txt += `  Feature 1: ${pcaU.eigenvectors[0][0].toFixed(4).padStart(8)}`;
+    txt += `               Feature 1: ${pcaS.eigenvectors[0][0].toFixed(4).padStart(8)}\n`;
+    txt += `  Feature 2: ${pcaU.eigenvectors[0][1].toFixed(4).padStart(8)}`;
+    txt += `               Feature 2: ${pcaS.eigenvectors[0][1].toFixed(4).padStart(8)}`;
+    if (scale > 5) {
+        txt += `\n\n⚠ Notice: Unscaled PC1 is almost entirely Feature 1 — it dominates due to its larger range!`;
+    }
+    readout.textContent = txt;
+}
+
+function s4Reset() {
+    document.getElementById('s4Scale').value = 1;
+    s4BaseData = scalingBaseData();
+    s4Update();
+}
+
+// =========================================================================
+// INIT
+// =========================================================================
+s1Init();
+s2Init();
+s3Init();
+s4Init();
+</script>
+</body>
+</html>

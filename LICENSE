@@ -1,0 +1,32 @@
+COMP 2200 — Introduction to Machine Learning
+Copyright (c) 2025-2026 Joe Faith, Harding University
+
+Licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International licence
+(CC BY-NC-SA 4.0).
+
+Full text:  https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+Summary:    https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+In plain terms, you may:
+
+  - use, copy, and keep these materials, including after the course ends;
+  - adapt them for your own learning and coursework;
+  - share them onward, provided you credit the source, say what you
+    changed, do not sell them, and license your version the same way.
+
+WHAT THIS LICENCE DOES NOT COVER. This repository references material
+that is not ours to license, and none of it is included here:
+
+  - the research papers listed under "Readings" in README.md, which
+    remain the property of their authors and publishers and are linked,
+    never reproduced;
+  - the Kaggle "Sleep Health and Daily Performance" dataset used by
+    final_project_example/, which is governed by its own terms on Kaggle;
+  - the datasets bundled with scikit-learn, which are loaded at run time
+    and carry their own licences.
+
+Nothing here grants any right in those works.
+
+STUDENT WORK. Your code, notebooks, and written answers are YOURS. This
+licence makes no claim on them.

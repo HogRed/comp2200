@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hyperparameter Quest — COMP-2200</title>
+
+  <!-- ============================================================
+       HYPERPARAMETER QUEST — A browser-based ML teaching game
+       Covers: K-Fold Cross-Validation, Grid Search, Random Search
+       
+       HOW TO USE: Just open this file in any modern browser!
+       No install, no server, no dependencies to manage.
+       
+       For students: Read the comments to see how each concept
+       is simulated. The code mirrors the math from class.
+       ============================================================ -->
+
+  <!-- React via CDN — lets us write clean component-based UI -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <!-- Babel transforms our JSX in the browser so we can write readable code -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Google Fonts — monospace for that data-science terminal feel -->
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ---- Base reset so it looks the same on every machine ---- */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f1729;
+      font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Remove default button outline but keep it accessible on tab */
+    button:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
+    button { transition: all 0.15s ease; }
+  </style>
+</head>
+<body>
+  <!-- React mounts here -->
+  <div id="root"></div>
+
+  <!-- ============================================================
+       All game logic lives in this single script block.
+       We use type="text/babel" so Babel can transform the JSX.
+       ============================================================ -->
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    // ============================================================
+    // UTILITY FUNCTIONS
+    // These simulate the ML concepts your students are learning
+    // ============================================================
+
+    /**
+     * Seeded pseudo-random number generator (Linear Congruential Generator).
+     * We use this so that "reproducibility" is baked into the demo —
+     * same seed = same results, just like setting random_state in sklearn.
+     */
+    function seededRandom(seed) {
+      let s = seed;
+      return () => {
+        s = (s * 16807 + 0) % 2147483647;
+        return s / 2147483647;
+      };
+    }
+
+    /**
+     * Simulated "true" accuracy surface over 2 hyperparameters.
+     * 
+     * Think of this as the function we're trying to maximize:
+     *   f(learning_rate, regularization) → accuracy
+     * 
+     * We build it with:
+     *   - A main peak near (0.3, 0.4) — the global optimum
+     *   - A secondary peak near (0.7, 0.7) — a local optimum trap
+     *   - A broad noisy baseline
+     * 
+     * This teaches students WHY search strategy matters:
+     * a naive approach might get stuck on the secondary peak.
+     */
+    function trueAccuracy(param1, param2) {
+      const x = param1;  // learning_rate, normalized to [0, 1]
+      const y = param2;  // regularization, normalized to [0, 1]
+
+      // Main peak: Gaussian centered at (0.3, 0.4), narrow spread
+      const mainPeak = 0.95 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.04);
+
+      // Secondary peak: slightly lower, centered at (0.7, 0.7)
+      // This is the "local optimum trap" — grid search might find this first
+      const secondPeak = 0.85 * Math.exp(-((x - 0.7) ** 2 + (y - 0.7) ** 2) / 0.06);
+
+      // Broad baseline so the surface isn't just zero everywhere else
+      const baseline = 0.5 + 0.1 * Math.sin(x * 3) * Math.cos(y * 2);
+
+      // Small deterministic noise (not random — same input always gives same output)
+      const noise = 0.02 * Math.sin(x * 50) * Math.cos(y * 37);
+
+      // Return the best of the peaks/baseline, clamped to [0.3, 0.97]
+      return Math.min(0.97, Math.max(0.3, Math.max(mainPeak, secondPeak, baseline) + noise));
+    }
+
+    /**
+     * Simulate K-Fold Cross-Validation scoring.
+     * 
+     * In real sklearn, each fold trains a fresh model and evaluates on held-out data.
+     * Here we simulate that by adding small random noise to the true accuracy —
+     * each fold sees slightly different data, so scores vary a bit.
+     * 
+     * Returns: { foldScores: [...], mean: float, std: float }
+     */
+    function simulateCVScore(param1, param2, nFolds, rng) {
+      const base = trueAccuracy(param1, param2);
+      const foldScores = [];
+      for (let i = 0; i < nFolds; i++) {
+        // Each fold deviates slightly — mimics train/test variance
+        const foldNoise = (rng() - 0.5) * 0.06;
+        foldScores.push(Math.min(0.99, Math.max(0.2, base + foldNoise)));
+      }
+      const mean = foldScores.reduce((a, b) => a + b, 0) / nFolds;
+      const std = Math.sqrt(
+        foldScores.reduce((a, b) => a + (b - mean) ** 2, 0) / nFolds
+      );
+      return { foldScores, mean, std };
+    }
+
+    // ============================================================
+    // COLOR PALETTE
+    // Consistent theming across all four tabs
+    // ============================================================
+    const COLORS = {
+      bg:          "#0f1729",
+      bgCard:      "#1a2340",
+      bgCardHover: "#1f2d52",
+      accent:      "#f59e0b",    // amber — primary action color
+      accentSoft:  "#f59e0b33",  // amber with transparency
+      accentBright:"#fbbf24",
+      good:        "#34d399",    // green — high accuracy
+      mid:         "#60a5fa",    // blue — grid search color
+      bad:         "#f87171",    // red — low accuracy
+      text:        "#e2e8f0",
+      textDim:     "#94a3b8",
+      textMuted:   "#64748b",
+      border:      "#334155",
+      // Each fold gets its own color for the CV visualization
+      fold1: "#f472b6",  // pink
+      fold2: "#60a5fa",  // blue
+      fold3: "#34d399",  // green
+      fold4: "#fbbf24",  // amber
+      fold5: "#a78bfa",  // purple
+    };
+
+    // ============================================================
+    // TAB 1: CROSS-VALIDATION DEMO
+    // 
+    // Students see their data split into K colored groups.
+    // Each fold takes a turn as the test set (highlighted),
+    // producing K different accuracy estimates.
+    // ============================================================
+    function CrossValidationDemo() {
+      const [nFolds, setNFolds]       = useState(5);
+      const [activeFold, setActiveFold] = useState(null);
+      const [isAnimating, setIsAnimating] = useState(false);
+      const [animStep, setAnimStep]   = useState(-1);
+      const [foldResults, setFoldResults] = useState([]);
+      const timerRef = useRef(null);
+
+      const dataPoints = 20;
+      const foldColors = [COLORS.fold1, COLORS.fold2, COLORS.fold3, COLORS.fold4, COLORS.fold5];
+
+      // Assign each data sample to a fold using modular arithmetic
+      // (sklearn's KFold does something similar internally)
+      const getFoldAssignment = (idx) => idx % nFolds;
+
+      // Animate through each fold being the test set
+      const runAnimation = useCallback(() => {
+        setIsAnimating(true);
+        setFoldResults([]);
+        setAnimStep(0);
+        const rng = seededRandom(42);
+        let step = 0;
+        const results = [];
+
+        timerRef.current = setInterval(() => {
+          if (step < nFolds) {
+            setActiveFold(step);
+            setAnimStep(step);
+            const score = 0.82 + rng() * 0.12;
+            results.push(score);
+            setFoldResults([...results]);
+            step++;
+          } else {
+            clearInterval(timerRef.current);
+            setIsAnimating(false);
+            setActiveFold(null);
+            setAnimStep(nFolds);
+          }
+        }, 1200);
+      }, [nFolds]);
+
+      useEffect(() => () => clearInterval(timerRef.current), []);
+
+      const avgScore = foldResults.length > 0
+        ? (foldResults.reduce((a, b) => a + b, 0) / foldResults.length).toFixed(3)
+        : null;
+
+      return (
+        <div>
+          <p style={{ color: COLORS.textDim, lineHeight: 1.7, marginBottom: 20, fontSize: 14 }}>
+            <strong style={{ color: COLORS.accent }}>K-Fold Cross-Validation</strong> splits your data into K
+            equal parts. Each fold takes a turn as the <em>test set</em> while the rest are used for training.
+            This gives K different accuracy estimates — much more reliable than a single train/test split!
+          </p>
+
+          {/* --- K selector buttons --- */}
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
+            <span style={{ color: COLORS.textDim, fontSize: 13 }}>Number of folds (K):</span>
+            {[3, 4, 5].map(k => (
+              <button
+                key={k}
+                onClick={() => {
+                  if (!isAnimating) {
+                    setNFolds(k); setFoldResults([]); setAnimStep(-1); setActiveFold(null);
+                  }
+                }}
+                style={{
+                  padding: "6px 16px", borderRadius: 6,
+                  border: nFolds === k ? `2px solid ${COLORS.accent}` : `1px solid ${COLORS.border}`,
+                  background: nFolds === k ? COLORS.accentSoft : "transparent",
+                  color: nFolds === k ? COLORS.accent : COLORS.textDim,
+                  cursor: isAnimating ? "not-allowed" : "pointer",
+                  fontWeight: 600, fontSize: 14, fontFamily: "inherit",
+                }}
+              >
+                K={k}
+              </button>
+            ))}
+          </div>
+
+          {/* --- Data sample grid: each cell = one data point, colored by fold --- */}
+          <div style={{
+            display: "grid", gridTemplateColumns: `repeat(${dataPoints}, 1fr)`,
+            gap: 3, marginBottom: 8, padding: "12px 8px",
+            background: "#0d1220", borderRadius: 8,
+          }}>
+            {Array.from({ length: dataPoints }, (_, i) => {
+              const fold = getFoldAssignment(i);
+              const isTestFold = fold === activeFold;
+              return (
+                <div key={i} style={{
+                  aspectRatio: "1", borderRadius: 4,
+                  background: foldColors[fold % foldColors.length],
+                  opacity: activeFold !== null ? (isTestFold ? 1 : 0.35) : 0.7,
+                  border: isTestFold ? "2px solid white" : "2px solid transparent",
+                  transition: "all 0.4s ease", position: "relative",
+                }}>
+                  {activeFold !== null && (
+                    <div style={{
+                      position: "absolute", top: "50%", left: "50%",
+                      transform: "translate(-50%, -50%)",
+                      fontSize: 8, fontWeight: 700,
+                      color: isTestFold ? "#fff" : "#fff8",
+                    }}>
+                      {isTestFold ? "T" : "Tr"}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* --- Fold color legend --- */}
+          <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+            {Array.from({ length: nFolds }, (_, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <div style={{
+                  width: 10, height: 10, borderRadius: 2,
+                  background: foldColors[i % foldColors.length],
+                  opacity: activeFold === i ? 1 : 0.6,
+                }} />
+                <span style={{ fontSize: 11, color: COLORS.textDim }}>Fold {i + 1}</span>
+              </div>
+            ))}
+            {activeFold !== null && (
+              <span style={{ fontSize: 11, color: COLORS.accent, marginLeft: 8 }}>
+                ▶ Fold {activeFold + 1} is the TEST set
+              </span>
+            )}
+          </div>
+
+          {/* --- Run button --- */}
+          <button
+            onClick={runAnimation} disabled={isAnimating}
+            style={{
+              padding: "10px 24px", borderRadius: 8, border: "none",
+              background: isAnimating ? COLORS.border : `linear-gradient(135deg, ${COLORS.accent}, #d97706)`,
+              color: isAnimating ? COLORS.textDim : "#000",
+              fontWeight: 700, fontSize: 14,
+              cursor: isAnimating ? "not-allowed" : "pointer",
+              fontFamily: "inherit", letterSpacing: 0.5,
+            }}
+          >
+            {isAnimating ? `Running fold ${(animStep ?? 0) + 1} of ${nFolds}...` : "▶ Run Cross-Validation"}
+          </button>
+
+          {/* --- Per-fold results cards --- */}
+          {foldResults.length > 0 && (
+            <div style={{
+              marginTop: 16, padding: 14, background: "#0d1220",
+              borderRadius: 8, border: `1px solid ${COLORS.border}`,
+            }}>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+                {foldResults.map((score, i) => (
+                  <div key={i} style={{
+                    padding: "6px 12px", borderRadius: 6,
+                    background: foldColors[i % foldColors.length] + "22",
+                    border: `1px solid ${foldColors[i % foldColors.length]}55`,
+                  }}>
+                    <div style={{ fontSize: 10, color: COLORS.textDim }}>Fold {i + 1}</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: foldColors[i % foldColors.length] }}>
+                      {score.toFixed(3)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {animStep >= nFolds && (
+                <div style={{
+                  padding: "8px 14px", background: COLORS.accentSoft,
+                  borderRadius: 6, fontSize: 14, color: COLORS.accent, fontWeight: 600,
+                }}>
+                  Mean CV Score: {avgScore} — This is our best estimate of model performance!
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================
+    // TAB 2: GRID SEARCH DEMO
+    // 
+    // An 8×8 heatmap. Students can click cells to explore manually
+    // or run the full exhaustive search. Each cell runs 5-fold CV
+    // for that (learning_rate, regularization) combination.
+    // 
+    // Key teaching point: grid search evaluates ALL n×n combos.
+    // That's 64 CV runs for just an 8×8 grid with 2 parameters!
+    // ============================================================
+    function GridSearchDemo({ onBestFound }) {
+      const gridSize = 8;
+      const [explored, setExplored]     = useState({});
+      const [isRunning, setIsRunning]   = useState(false);
+      const [currentCell, setCurrentCell] = useState(null);
+      const [bestCell, setBestCell]     = useState(null);
+      const timerRef = useRef(null);
+      const rngRef   = useRef(seededRandom(123));
+
+      // Parameter values along each axis (evenly spaced)
+      const lrValues  = Array.from({ length: gridSize }, (_, i) => (i + 1) / (gridSize + 1));
+      const regValues = Array.from({ length: gridSize }, (_, i) => (i + 1) / (gridSize + 1));
+
+      const resetGrid = () => {
+        clearInterval(timerRef.current);
+        setExplored({}); setIsRunning(false);
+        setCurrentCell(null); setBestCell(null);
+        rngRef.current = seededRandom(123);
+      };
+
+      // Exhaustive search: visit every cell left-to-right, top-to-bottom
+      const runGridSearch = () => {
+        resetGrid();
+        setIsRunning(true);
+        const rng = seededRandom(123);
+        let idx = 0;
+        const totalCells = gridSize * gridSize;
+        const results = {};
+        let best = null;
+
+        timerRef.current = setInterval(() => {
+          if (idx < totalCells) {
+            const row = Math.floor(idx / gridSize);
+            const col = idx % gridSize;
+            const key = `${row}-${col}`;
+            const lr  = lrValues[col];
+            const reg = regValues[row];
+            // Run 5-fold CV for this hyperparameter combo
+            const cv  = simulateCVScore(lr, reg, 5, rng);
+            results[key] = cv.mean;
+            setExplored({ ...results });
+            setCurrentCell(key);
+            if (!best || cv.mean > best.score) {
+              best = { key, score: cv.mean, lr, reg };
+              setBestCell({ ...best });
+            }
+            idx++;
+          } else {
+            clearInterval(timerRef.current);
+            setIsRunning(false);
+            setCurrentCell(null);
+            if (best && onBestFound) onBestFound(best.score, totalCells);
+          }
+        }, 60);
+      };
+
+      // Manual exploration: student clicks a cell to evaluate it
+      const handleCellClick = (row, col) => {
+        if (isRunning) return;
+        const key = `${row}-${col}`;
+        if (explored[key] !== undefined) return;
+        const lr  = lrValues[col];
+        const reg = regValues[row];
+        const cv  = simulateCVScore(lr, reg, 5, rngRef.current);
+        const newExplored = { ...explored, [key]: cv.mean };
+        setExplored(newExplored);
+        if (!bestCell || cv.mean > bestCell.score) {
+          setBestCell({ key, score: cv.mean, lr, reg });
+        }
+      };
+
+      useEffect(() => () => clearInterval(timerRef.current), []);
+
+      // Map accuracy value → heatmap color (red = bad, green = good)
+      const getColor = (val) => {
+        if (val === undefined) return "transparent";
+        const t = Math.max(0, Math.min(1, (val - 0.4) / 0.55));
+        const r = Math.round(t < 0.5 ? 220 : 220 - (t - 0.5) * 2 * 180);
+        const g = Math.round(t < 0.5 ? t * 2 * 200 : 200);
+        return `rgb(${r},${g},60)`;
+      };
+
+      const cellCount = Object.keys(explored).length;
+
+      return (
+        <div>
+          <p style={{ color: COLORS.textDim, lineHeight: 1.7, marginBottom: 16, fontSize: 14 }}>
+            <strong style={{ color: COLORS.accent }}>Grid Search</strong> evaluates{" "}
+            <em>every combination</em> of hyperparameters on a predefined grid. It's thorough but
+            expensive — an 8×8 grid means <strong>64 full CV evaluations</strong>! Click cells to explore
+            manually, or hit Run to watch the exhaustive search.
+          </p>
+
+          <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+            {/* --- The 8×8 heatmap grid --- */}
+            <div>
+              <div style={{ fontSize: 11, color: COLORS.accent, textAlign: "center", marginBottom: 4, fontWeight: 600 }}>
+                Learning Rate →
+              </div>
+              <div style={{ display: "flex" }}>
+                <div style={{
+                  writingMode: "vertical-lr", transform: "rotate(180deg)",
+                  fontSize: 11, color: COLORS.accent, fontWeight: 600,
+                  display: "flex", alignItems: "center", justifyContent: "center", marginRight: 4,
+                }}>
+                  Regularization →
+                </div>
+                <div style={{
+                  display: "grid",
+                  gridTemplateColumns: `repeat(${gridSize}, 40px)`,
+                  gridTemplateRows: `repeat(${gridSize}, 40px)`,
+                  gap: 2,
+                }}>
+                  {Array.from({ length: gridSize }, (_, row) =>
+                    Array.from({ length: gridSize }, (_, col) => {
+                      const key = `${row}-${col}`;
+                      const val = explored[key];
+                      const isCurrent = currentCell === key;
+                      const isBest = bestCell?.key === key;
+                      return (
+                        <div
+                          key={key}
+                          onClick={() => handleCellClick(row, col)}
+                          style={{
+                            width: 40, height: 40, borderRadius: 4,
+                            background: val !== undefined ? getColor(val) : "#1a2340",
+                            border: isBest ? `2px solid ${COLORS.accent}`
+                              : isCurrent ? "2px solid white"
+                              : `1px solid ${COLORS.border}`,
+                            cursor: isRunning || val !== undefined ? "default" : "pointer",
+                            display: "flex", alignItems: "center", justifyContent: "center",
+                            fontSize: 9, fontWeight: 600,
+                            color: val !== undefined ? "#000" : COLORS.textMuted,
+                            transition: "all 0.15s", position: "relative",
+                          }}
+                        >
+                          {val !== undefined ? val.toFixed(2) : "?"}
+                          {isBest && (
+                            <div style={{
+                              position: "absolute", top: -3, right: -3,
+                              width: 10, height: 10, borderRadius: "50%",
+                              background: COLORS.accent, border: "1px solid #000",
+                            }} />
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* --- Stats sidebar --- */}
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <div style={{
+                padding: 14, background: "#0d1220", borderRadius: 8,
+                border: `1px solid ${COLORS.border}`, marginBottom: 12,
+              }}>
+                <div style={{ fontSize: 11, color: COLORS.textMuted, marginBottom: 6 }}>Cells Evaluated</div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: COLORS.text }}>
+                  {cellCount}<span style={{ fontSize: 14, color: COLORS.textDim }}> / {gridSize * gridSize}</span>
+                </div>
+              </div>
+              {bestCell && (
+                <div style={{
+                  padding: 14, background: COLORS.accentSoft, borderRadius: 8,
+                  border: `1px solid ${COLORS.accent}55`,
+                }}>
+                  <div style={{ fontSize: 11, color: COLORS.accent, marginBottom: 4 }}>Best Found</div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: COLORS.accentBright }}>
+                    {bestCell.score.toFixed(4)}
+                  </div>
+                  <div style={{ fontSize: 11, color: COLORS.textDim, marginTop: 4 }}>
+                    LR={bestCell.lr.toFixed(2)}, Reg={bestCell.reg.toFixed(2)}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+            <button
+              onClick={runGridSearch} disabled={isRunning}
+              style={{
+                padding: "10px 24px", borderRadius: 8, border: "none",
+                background: isRunning ? COLORS.border : `linear-gradient(135deg, ${COLORS.accent}, #d97706)`,
+                color: isRunning ? COLORS.textDim : "#000",
+                fontWeight: 700, fontSize: 14,
+                cursor: isRunning ? "not-allowed" : "pointer", fontFamily: "inherit",
+              }}
+            >
+              {isRunning ? "Searching..." : "▶ Run Grid Search"}
+            </button>
+            <button onClick={resetGrid} style={{
+              padding: "10px 18px", borderRadius: 8,
+              border: `1px solid ${COLORS.border}`, background: "transparent",
+              color: COLORS.textDim, fontWeight: 600, fontSize: 14,
+              cursor: "pointer", fontFamily: "inherit",
+            }}>
+              Reset
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================
+    // TAB 3: RANDOM SEARCH DEMO
+    // 
+    // Instead of a rigid grid, we sample random (lr, reg) pairs.
+    // Points are plotted on a scatter plot with a faint heatmap
+    // background showing the true surface.
+    // 
+    // Key insight (Bergstra & Bengio 2012): random search covers
+    // more UNIQUE values per parameter than grid search does.
+    // With a budget of just 20 tries, it often rivals a 64-cell grid.
+    // ============================================================
+    function RandomSearchDemo({ onBestFound }) {
+      const canvasSize = 320;
+      const [points, setPoints]       = useState([]);
+      const [isRunning, setIsRunning] = useState(false);
+      const [budget, setBudget]       = useState(20);
+      const [bestPoint, setBestPoint] = useState(null);
+      const timerRef = useRef(null);
+
+      const reset = () => {
+        clearInterval(timerRef.current);
+        setPoints([]); setIsRunning(false); setBestPoint(null);
+      };
+
+      const runRandomSearch = () => {
+        reset();
+        setIsRunning(true);
+        // Use current time as seed so each run is different
+        // (students can run it multiple times and see variance!)
+        const rng = seededRandom(Date.now() % 10000);
+        let idx = 0;
+        const results = [];
+        let best = null;
+
+        timerRef.current = setInterval(() => {
+          if (idx < budget) {
+            // Sample uniformly at random from the parameter space
+            const lr  = rng();
+            const reg = rng();
+            const cv  = simulateCVScore(lr, reg, 5, rng);
+            const pt  = { lr, reg, score: cv.mean, idx };
+            results.push(pt);
+            setPoints([...results]);
+            if (!best || cv.mean > best.score) {
+              best = pt;
+              setBestPoint({ ...best });
+            }
+            idx++;
+          } else {
+            clearInterval(timerRef.current);
+            setIsRunning(false);
+            if (best && onBestFound) onBestFound(best.score, budget);
+          }
+        }, 200);
+      };
+
+      useEffect(() => () => clearInterval(timerRef.current), []);
+
+      const getPointColor = (score) => {
+        const t = Math.max(0, Math.min(1, (score - 0.4) / 0.55));
+        const r = Math.round(t < 0.5 ? 220 : 220 - (t - 0.5) * 2 * 180);
+        const g = Math.round(t < 0.5 ? t * 2 * 200 : 200);
+        return `rgb(${r},${g},60)`;
+      };
+
+      return (
+        <div>
+          <p style={{ color: COLORS.textDim, lineHeight: 1.7, marginBottom: 16, fontSize: 14 }}>
+            <strong style={{ color: COLORS.accent }}>Random Search</strong> samples hyperparameter
+            combinations <em>randomly</em> from the space. It often finds good results with{" "}
+            <strong>far fewer evaluations</strong> than grid search — especially when some parameters
+            matter more than others (Bergstra &amp; Bengio, 2012).
+          </p>
+
+          {/* --- Budget selector --- */}
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+            <span style={{ color: COLORS.textDim, fontSize: 13 }}>Evaluation budget:</span>
+            {[10, 20, 40].map(b => (
+              <button
+                key={b}
+                onClick={() => { if (!isRunning) { setBudget(b); reset(); } }}
+                style={{
+                  padding: "6px 16px", borderRadius: 6,
+                  border: budget === b ? `2px solid ${COLORS.accent}` : `1px solid ${COLORS.border}`,
+                  background: budget === b ? COLORS.accentSoft : "transparent",
+                  color: budget === b ? COLORS.accent : COLORS.textDim,
+                  cursor: isRunning ? "not-allowed" : "pointer",
+                  fontWeight: 600, fontSize: 14, fontFamily: "inherit",
+                }}
+              >
+                {b} tries
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+            {/* --- Scatter plot with faint true-surface background --- */}
+            <div>
+              <div style={{ fontSize: 11, color: COLORS.accent, textAlign: "center", marginBottom: 4, fontWeight: 600 }}>
+                Learning Rate →
+              </div>
+              <div style={{ display: "flex" }}>
+                <div style={{
+                  writingMode: "vertical-lr", transform: "rotate(180deg)",
+                  fontSize: 11, color: COLORS.accent, fontWeight: 600,
+                  display: "flex", alignItems: "center", justifyContent: "center", marginRight: 4,
+                }}>
+                  Regularization →
+                </div>
+                <div style={{
+                  width: canvasSize, height: canvasSize,
+                  background: "#0d1220", borderRadius: 8,
+                  border: `1px solid ${COLORS.border}`,
+                  position: "relative", overflow: "hidden",
+                }}>
+                  {/* Faint background heatmap of the true accuracy surface */}
+                  {Array.from({ length: 16 }, (_, r) =>
+                    Array.from({ length: 16 }, (_, c) => {
+                      const val = trueAccuracy((c + 0.5) / 16, (r + 0.5) / 16);
+                      const t = (val - 0.4) / 0.55;
+                      return (
+                        <div key={`bg-${r}-${c}`} style={{
+                          position: "absolute",
+                          left: `${(c / 16) * 100}%`, top: `${(r / 16) * 100}%`,
+                          width: `${100 / 16}%`, height: `${100 / 16}%`,
+                          background: `rgba(${Math.round(t * 100 + 20)}, ${Math.round(t * 60 + 20)}, 40, 0.15)`,
+                        }} />
+                      );
+                    })
+                  )}
+
+                  {/* Sampled random points */}
+                  {points.map((pt, i) => (
+                    <div key={i} style={{
+                      position: "absolute",
+                      left: `${pt.lr * 100}%`, top: `${pt.reg * 100}%`,
+                      width: bestPoint?.idx === pt.idx ? 16 : 12,
+                      height: bestPoint?.idx === pt.idx ? 16 : 12,
+                      borderRadius: "50%",
+                      background: getPointColor(pt.score),
+                      border: bestPoint?.idx === pt.idx ? `2px solid ${COLORS.accent}` : "1px solid #0005",
+                      transform: "translate(-50%, -50%)",
+                      zIndex: bestPoint?.idx === pt.idx ? 10 : 1,
+                      transition: "all 0.2s",
+                      boxShadow: bestPoint?.idx === pt.idx ? `0 0 10px ${COLORS.accent}88` : "none",
+                    }} />
+                  ))}
+
+                  {points.length === 0 && (
+                    <div style={{
+                      position: "absolute", inset: 0,
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      color: COLORS.textMuted, fontSize: 13,
+                    }}>
+                      Hit Run to sample points
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* --- Stats sidebar --- */}
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <div style={{
+                padding: 14, background: "#0d1220", borderRadius: 8,
+                border: `1px solid ${COLORS.border}`, marginBottom: 12,
+              }}>
+                <div style={{ fontSize: 11, color: COLORS.textMuted, marginBottom: 6 }}>Samples Tried</div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: COLORS.text }}>
+                  {points.length}<span style={{ fontSize: 14, color: COLORS.textDim }}> / {budget}</span>
+                </div>
+              </div>
+              {bestPoint && (
+                <div style={{
+                  padding: 14, background: COLORS.accentSoft, borderRadius: 8,
+                  border: `1px solid ${COLORS.accent}55`, marginBottom: 12,
+                }}>
+                  <div style={{ fontSize: 11, color: COLORS.accent, marginBottom: 4 }}>Best Found</div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: COLORS.accentBright }}>
+                    {bestPoint.score.toFixed(4)}
+                  </div>
+                  <div style={{ fontSize: 11, color: COLORS.textDim, marginTop: 4 }}>
+                    LR={bestPoint.lr.toFixed(3)}, Reg={bestPoint.reg.toFixed(3)}
+                  </div>
+                </div>
+              )}
+              <div style={{
+                padding: 12, background: "#0d1220", borderRadius: 8,
+                border: `1px solid ${COLORS.border}`,
+                fontSize: 12, color: COLORS.textDim, lineHeight: 1.6,
+              }}>
+                <strong style={{ color: COLORS.good }}>Key insight:</strong> Random search
+                covers more <em>unique values</em> of each parameter than a grid does.
+                The faint background shows the true accuracy landscape.
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+            <button
+              onClick={runRandomSearch} disabled={isRunning}
+              style={{
+                padding: "10px 24px", borderRadius: 8, border: "none",
+                background: isRunning ? COLORS.border : `linear-gradient(135deg, ${COLORS.accent}, #d97706)`,
+                color: isRunning ? COLORS.textDim : "#000",
+                fontWeight: 700, fontSize: 14,
+                cursor: isRunning ? "not-allowed" : "pointer", fontFamily: "inherit",
+              }}
+            >
+              {isRunning ? "Sampling..." : "▶ Run Random Search"}
+            </button>
+            <button onClick={reset} style={{
+              padding: "10px 18px", borderRadius: 8,
+              border: `1px solid ${COLORS.border}`, background: "transparent",
+              color: COLORS.textDim, fontWeight: 600, fontSize: 14,
+              cursor: "pointer", fontFamily: "inherit",
+            }}>
+              Reset
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================
+    // TAB 4: COMPARISON PANEL
+    // 
+    // Side-by-side table of grid vs random search traits,
+    // plus a live comparison using results from tabs 2 and 3.
+    // ============================================================
+    function ComparisonPanel({ gridResult, randomResult }) {
+      const rows = [
+        { label: "Strategy",     grid: "Exhaustive (all combos)",    random: "Uniform random sampling" },
+        { label: "Coverage",     grid: "Even but rigid spacing",     random: "Covers more unique values" },
+        { label: "Cost",         grid: "O(n^d) — exponential in dims", random: "Fixed budget you choose" },
+        { label: "Best when...", grid: "Few params, small grid",     random: "Many params, large space" },
+      ];
+
+      return (
+        <div>
+          <p style={{ color: COLORS.textDim, lineHeight: 1.7, marginBottom: 16, fontSize: 14 }}>
+            Run both searches above, then compare results here.
+            The key takeaway: <strong style={{ color: COLORS.accent }}>random search often matches
+            grid search accuracy with far fewer evaluations</strong>.
+          </p>
+
+          {/* --- Comparison table --- */}
+          <div style={{
+            display: "grid", gridTemplateColumns: "120px 1fr 1fr",
+            gap: 1, background: COLORS.border, borderRadius: 8, overflow: "hidden", marginBottom: 16,
+          }}>
+            <div style={{ background: COLORS.bgCard, padding: 10 }} />
+            <div style={{
+              background: COLORS.bgCard, padding: 10,
+              fontSize: 13, fontWeight: 700, color: COLORS.mid, textAlign: "center",
+            }}>Grid Search</div>
+            <div style={{
+              background: COLORS.bgCard, padding: 10,
+              fontSize: 13, fontWeight: 700, color: COLORS.good, textAlign: "center",
+            }}>Random Search</div>
+
+            {rows.map((row, i) => ([
+              <div key={`l-${i}`} style={{
+                background: "#0d1220", padding: "8px 10px",
+                fontSize: 12, fontWeight: 600, color: COLORS.accent,
+              }}>{row.label}</div>,
+              <div key={`g-${i}`} style={{
+                background: "#0d1220", padding: "8px 10px",
+                fontSize: 12, color: COLORS.textDim, textAlign: "center",
+              }}>{row.grid}</div>,
+              <div key={`r-${i}`} style={{
+                background: "#0d1220", padding: "8px 10px",
+                fontSize: 12, color: COLORS.textDim, textAlign: "center",
+              }}>{row.random}</div>,
+            ]))}
+          </div>
+
+          {/* --- Live results comparison (only shows after both searches have run) --- */}
+          {gridResult && randomResult && (
+            <div style={{
+              padding: 16, background: COLORS.accentSoft, borderRadius: 8,
+              border: `1px solid ${COLORS.accent}55`,
+            }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: COLORS.accent, marginBottom: 10 }}>
+                Your Results
+              </div>
+              <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+                <div>
+                  <div style={{ fontSize: 11, color: COLORS.textDim }}>Grid Search</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.mid }}>
+                    {gridResult.score.toFixed(4)}
+                  </div>
+                  <div style={{ fontSize: 11, color: COLORS.textMuted }}>
+                    in {gridResult.evals} evaluations
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: COLORS.textDim }}>Random Search</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: COLORS.good }}>
+                    {randomResult.score.toFixed(4)}
+                  </div>
+                  <div style={{ fontSize: 11, color: COLORS.textMuted }}>
+                    in {randomResult.evals} evaluations
+                  </div>
+                </div>
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <div style={{ fontSize: 12, color: COLORS.text, lineHeight: 1.6 }}>
+                    {randomResult.score >= gridResult.score * 0.98
+                      ? `Random search achieved ${((randomResult.score / gridResult.score) * 100).toFixed(1)}% of grid search accuracy using only ${((randomResult.evals / gridResult.evals) * 100).toFixed(0)}% of the compute!`
+                      : `Grid search won this round by ${((gridResult.score - randomResult.score) * 100).toFixed(2)} percentage points — try a larger random budget.`}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* --- Nudge if they haven't run both yet --- */}
+          {(!gridResult || !randomResult) && (
+            <div style={{
+              padding: 14, background: "#0d1220", borderRadius: 8,
+              border: `1px solid ${COLORS.border}`, fontSize: 13, color: COLORS.textMuted,
+              textAlign: "center",
+            }}>
+              {!gridResult && !randomResult
+                ? "Run Grid Search (tab 2) and Random Search (tab 3) first to see your comparison!"
+                : !gridResult
+                ? "Now run Grid Search (tab 2) to complete the comparison."
+                : "Now run Random Search (tab 3) to complete the comparison."}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================
+    // MAIN APP — Tabbed layout
+    // ============================================================
+    function HyperparameterQuest() {
+      const [tab, setTab]             = useState(0);
+      const [gridResult, setGridResult]     = useState(null);
+      const [randomResult, setRandomResult] = useState(null);
+
+      const tabs = [
+        { label: "1. Cross-Validation", icon: "🔄" },
+        { label: "2. Grid Search",      icon: "🔲" },
+        { label: "3. Random Search",    icon: "🎲" },
+        { label: "4. Compare",          icon: "⚖️" },
+      ];
+
+      return (
+        <div style={{
+          background: COLORS.bg, minHeight: "100vh",
+          color: COLORS.text,
+          fontFamily: "'JetBrains Mono', 'Fira Code', 'SF Mono', monospace",
+          padding: "24px 16px",
+        }}>
+          {/* --- Title --- */}
+          <div style={{ textAlign: "center", marginBottom: 24 }}>
+            <h1 style={{
+              fontSize: 28, fontWeight: 800, margin: 0,
+              background: `linear-gradient(135deg, ${COLORS.accent}, ${COLORS.good})`,
+              WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
+              letterSpacing: -0.5,
+            }}>
+              Hyperparameter Quest
+            </h1>
+            <p style={{ color: COLORS.textDim, fontSize: 13, margin: "6px 0 0" }}>
+              An interactive guide to model tuning — COMP-2200
+            </p>
+          </div>
+
+          {/* --- Tab bar --- */}
+          <div style={{
+            display: "flex", gap: 4, marginBottom: 20,
+            overflowX: "auto", paddingBottom: 4,
+            maxWidth: 700, margin: "0 auto 20px",
+          }}>
+            {tabs.map((t, i) => (
+              <button key={i} onClick={() => setTab(i)} style={{
+                padding: "10px 16px", borderRadius: 8,
+                border: tab === i ? `1px solid ${COLORS.accent}` : `1px solid ${COLORS.border}`,
+                background: tab === i ? COLORS.accentSoft : COLORS.bgCard,
+                color: tab === i ? COLORS.accent : COLORS.textDim,
+                fontWeight: 600, fontSize: 13, cursor: "pointer",
+                fontFamily: "inherit", whiteSpace: "nowrap", transition: "all 0.2s",
+              }}>
+                {t.icon} {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* --- Content panel --- */}
+          <div style={{
+            background: COLORS.bgCard, borderRadius: 12, padding: 20,
+            border: `1px solid ${COLORS.border}`, maxWidth: 700, margin: "0 auto",
+          }}>
+            {tab === 0 && <CrossValidationDemo />}
+            {tab === 1 && (
+              <GridSearchDemo onBestFound={(score, evals) => setGridResult({ score, evals })} />
+            )}
+            {tab === 2 && (
+              <RandomSearchDemo onBestFound={(score, evals) => setRandomResult({ score, evals })} />
+            )}
+            {tab === 3 && <ComparisonPanel gridResult={gridResult} randomResult={randomResult} />}
+          </div>
+
+          {/* --- Footer --- */}
+          <div style={{
+            textAlign: "center", marginTop: 20,
+            fontSize: 11, color: COLORS.textMuted,
+          }}>
+            Tip: Work through tabs 1→4 in order for the full learning experience
+          </div>
+        </div>
+      );
+    }
+
+    // Mount the app
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<HyperparameterQuest />);
+  </script>
+</body>
+</html>

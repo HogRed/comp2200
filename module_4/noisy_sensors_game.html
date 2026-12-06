@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TANK COMMANDER — Noisy Sensors Training Sim</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-dark: #0a0e17;
+  --bg-panel: #111827;
+  --bg-card: #1a2332;
+  --accent-cyan: #00f0ff;
+  --accent-orange: #ff6b2b;
+  --accent-green: #39ff14;
+  --accent-red: #ff2255;
+  --accent-yellow: #ffe030;
+  --accent-purple: #b44aff;
+  --text-main: #c8d6e5;
+  --text-dim: #5a6a7a;
+  --glow-cyan: 0 0 20px rgba(0,240,255,0.3);
+  --glow-green: 0 0 20px rgba(57,255,20,0.3);
+  --glow-red: 0 0 20px rgba(255,34,85,0.3);
+  --glow-orange: 0 0 20px rgba(255,107,43,0.3);
+  --border-subtle: rgba(0,240,255,0.15);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg-dark);
+  color: var(--text-main);
+  font-family: 'Exo 2', sans-serif;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* Scanline overlay */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.06) 2px,
+    rgba(0,0,0,0.06) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* === HEADER === */
+.header {
+  text-align: center;
+  padding: 30px 20px 10px;
+  position: relative;
+}
+
+.header h1 {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  letter-spacing: 6px;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-green));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 0 30px rgba(0,240,255,0.4));
+  animation: titlePulse 3s ease-in-out infinite;
+}
+
+@keyframes titlePulse {
+  0%, 100% { filter: drop-shadow(0 0 30px rgba(0,240,255,0.4)); }
+  50% { filter: drop-shadow(0 0 50px rgba(0,240,255,0.7)); }
+}
+
+.header .subtitle {
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--accent-orange);
+  font-size: 0.85rem;
+  letter-spacing: 4px;
+  margin-top: 6px;
+  text-transform: uppercase;
+}
+
+/* === NAV === */
+.nav {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 15px 10px;
+  flex-wrap: wrap;
+}
+
+.nav-btn {
+  font-family: 'Share Tech Mono', monospace;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-dim);
+  padding: 10px 18px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  transition: all 0.3s;
+  position: relative;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.nav-btn:hover, .nav-btn.active {
+  background: rgba(0,240,255,0.1);
+  color: var(--accent-cyan);
+  border-color: var(--accent-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.nav-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 10%;
+  width: 80%;
+  height: 2px;
+  background: var(--accent-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+/* === STAGES === */
+.stage {
+  display: none;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px;
+  animation: fadeIn 0.5s ease;
+}
+
+.stage.active { display: block; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* === PANELS === */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+}
+
+.panel-title {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--accent-cyan);
+  letter-spacing: 3px;
+  margin-bottom: 16px;
+  text-transform: uppercase;
+}
+
+/* === CANVAS === */
+canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #0d1420;
+  border: 1px solid rgba(0,240,255,0.1);
+}
+
+/* === CONTROLS === */
+.controls-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 14px 0;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.control-group label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 160px;
+  height: 6px;
+  background: var(--bg-dark);
+  border-radius: 3px;
+  outline: none;
+  border: 1px solid var(--border-subtle);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  background: var(--accent-cyan);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: var(--glow-cyan);
+}
+
+.val-display {
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--accent-green);
+  font-size: 0.85rem;
+}
+
+/* === BUTTONS === */
+.btn {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 2px;
+  padding: 12px 28px;
+  border: 2px solid var(--accent-cyan);
+  background: transparent;
+  color: var(--accent-cyan);
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.3s;
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+
+.btn:hover {
+  background: var(--accent-cyan);
+  color: var(--bg-dark);
+  box-shadow: var(--glow-cyan);
+}
+
+.btn-orange { border-color: var(--accent-orange); color: var(--accent-orange); }
+.btn-orange:hover { background: var(--accent-orange); color: var(--bg-dark); box-shadow: var(--glow-orange); }
+
+.btn-green { border-color: var(--accent-green); color: var(--accent-green); }
+.btn-green:hover { background: var(--accent-green); color: var(--bg-dark); box-shadow: var(--glow-green); }
+
+.btn-red { border-color: var(--accent-red); color: var(--accent-red); }
+.btn-red:hover { background: var(--accent-red); color: var(--bg-dark); box-shadow: var(--glow-red); }
+
+/* === READOUT === */
+.readout {
+  font-family: 'Share Tech Mono', monospace;
+  background: var(--bg-dark);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 14px 18px;
+  margin: 10px 0;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--accent-green);
+  white-space: pre-wrap;
+}
+
+/* === QUIZ === */
+.quiz-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 20px;
+  margin: 14px 0;
+}
+
+.quiz-box .question {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 1rem;
+  color: var(--text-main);
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+
+.quiz-box .options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quiz-box .opt-btn {
+  font-family: 'Share Tech Mono', monospace;
+  text-align: left;
+  padding: 12px 18px;
+  background: var(--bg-dark);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  transition: all 0.25s;
+}
+
+.quiz-box .opt-btn:hover { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+.quiz-box .opt-btn.correct { border-color: var(--accent-green); color: var(--accent-green); background: rgba(57,255,20,0.08); }
+.quiz-box .opt-btn.wrong { border-color: var(--accent-red); color: var(--accent-red); background: rgba(255,34,85,0.08); }
+
+.quiz-feedback {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  display: none;
+}
+
+.quiz-feedback.show { display: block; }
+.quiz-feedback.correct-fb { background: rgba(57,255,20,0.08); border: 1px solid rgba(57,255,20,0.3); color: var(--accent-green); }
+.quiz-feedback.wrong-fb { background: rgba(255,34,85,0.08); border: 1px solid rgba(255,34,85,0.3); color: var(--accent-red); }
+
+/* === SCORE TRACKER === */
+.score-bar {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  padding: 8px 20px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  border-bottom: 1px solid rgba(0,240,255,0.07);
+}
+
+.score-bar span { color: var(--accent-yellow); }
+
+/* === GRID LAYOUTS === */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 768px) {
+  .two-col { grid-template-columns: 1fr; }
+  input[type="range"] { width: 120px; }
+}
+
+/* === METRIC BOXES === */
+.metric-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+
+.metric-box {
+  background: var(--bg-dark);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 12px 18px;
+  text-align: center;
+  flex: 1;
+  min-width: 100px;
+}
+
+.metric-box .metric-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.metric-box .metric-value {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.metric-box .metric-value.cyan { color: var(--accent-cyan); }
+.metric-box .metric-value.green { color: var(--accent-green); }
+.metric-box .metric-value.orange { color: var(--accent-orange); }
+.metric-box .metric-value.red { color: var(--accent-red); }
+.metric-box .metric-value.yellow { color: var(--accent-yellow); }
+.metric-box .metric-value.purple { color: var(--accent-purple); }
+
+/* === EXPLANATION TEXT === */
+.explain {
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: var(--text-main);
+  margin: 10px 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--accent-purple);
+  background: rgba(180,74,255,0.04);
+  border-radius: 0 6px 6px 0;
+}
+
+.explain strong { color: var(--accent-cyan); font-weight: 600; }
+
+/* === TANK VISUALIZATION === */
+.tank-container {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  align-items: flex-end;
+  margin: 20px 0;
+}
+
+.tank-visual {
+  width: 100px;
+  height: 200px;
+  border: 3px solid var(--accent-cyan);
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  position: relative;
+  overflow: hidden;
+}
+
+.tank-visual .fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, rgba(0,240,255,0.5), rgba(0,240,255,0.2));
+  transition: height 0.5s ease;
+}
+
+.tank-visual .label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  text-align: center;
+  position: absolute;
+  top: -22px;
+  width: 100%;
+  letter-spacing: 1px;
+}
+
+.tank-visual .overflow-line {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  height: 2px;
+  background: var(--accent-red);
+  box-shadow: var(--glow-red);
+}
+
+/* === PROGRESS DOTS === */
+.progress-dots {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 16px 0;
+}
+
+.progress-dots .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bg-dark);
+  border: 1px solid var(--text-dim);
+  transition: all 0.3s;
+}
+
+.progress-dots .dot.done { background: var(--accent-green); border-color: var(--accent-green); box-shadow: var(--glow-green); }
+.progress-dots .dot.current { border-color: var(--accent-cyan); box-shadow: var(--glow-cyan); }
+
+/* Animation for training */
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.training { animation: pulse 0.6s infinite; }
+
+/* Confetti placeholder */
+.congrats {
+  text-align: center;
+  padding: 40px;
+}
+.congrats h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 2rem;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-green), var(--accent-yellow));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 16px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>TANK COMMANDER</h1>
+  <div class="subtitle">▸ Noisy Sensors Training Simulator ◂</div>
+</div>
+
+<div class="score-bar">
+  MISSION PROGRESS: <span id="scoreDisplay">0 / 5</span> &nbsp;│&nbsp;
+  QUIZ SCORE: <span id="quizScore">0</span>
+</div>
+
+<nav class="nav">
+  <button class="nav-btn active" onclick="showStage(0)">① Noise</button>
+  <button class="nav-btn" onclick="showStage(1)">② Split</button>
+  <button class="nav-btn" onclick="showStage(2)">③ Regression</button>
+  <button class="nav-btn" onclick="showStage(3)">④ Classification</button>
+  <button class="nav-btn" onclick="showStage(4)">⑤ Diagnostics</button>
+</nav>
+
+<!-- ======== STAGE 0: NOISE ======== -->
+<div class="stage active" id="stage0">
+  <div class="panel">
+    <div class="panel-title">Mission Briefing: The Noisy Sensor</div>
+    <div class="explain">
+      You're monitoring an industrial tank. The <strong>true volume</strong> follows V(t) = (t−4)³/64 + 3.3 — a smooth cubic curve. But your sensor is <strong>noisy</strong>: it adds random Gaussian jitter to every reading. Your job: learn to see through the noise.
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Sensor Noise Lab</div>
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Noise Level (σ)</label>
+        <input type="range" id="noiseSlider" min="0" max="0.6" step="0.02" value="0.15">
+        <span class="val-display" id="noiseVal">0.15</span>
+      </div>
+      <button class="btn" onclick="generateData()">⟳ Regenerate</button>
+    </div>
+    <canvas id="noiseCanvas" width="1000" height="450"></canvas>
+    <div class="explain" style="margin-top:14px;">
+      <strong>Explore:</strong> Drag the noise slider. Notice how higher noise makes the true curve harder to see. The <span style="color:var(--accent-red);">red dashed line</span> at V=4.5 is the overflow threshold. Points above it (based on the <em>true</em> curve) are danger zones — but noisy readings can fool you!
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Checkpoint Quiz</div>
+    <div class="quiz-box" id="quiz0">
+      <div class="question">Why are overflow labels computed from V<sub>clean</sub> (the true curve) instead of V<sub>noisy</sub> (sensor readings)?</div>
+      <div class="options">
+        <button class="opt-btn" onclick="checkQuiz(0, this, 0)">A) Because noisy data is harder to code with</button>
+        <button class="opt-btn" onclick="checkQuiz(0, this, 1)">B) Because the true physical state determines real risk — the sensor just has measurement error</button>
+        <button class="opt-btn" onclick="checkQuiz(0, this, 2)">C) Because we always discard noisy data in ML</button>
+        <button class="opt-btn" onclick="checkQuiz(0, this, 3)">D) Because V_clean is faster to compute</button>
+      </div>
+      <div class="quiz-feedback" id="quiz0fb"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======== STAGE 1: TRAIN-TEST SPLIT ======== -->
+<div class="stage" id="stage1">
+  <div class="panel">
+    <div class="panel-title">Mission 2: Train / Test Split</div>
+    <div class="explain">
+      If you train a model and test it on the <strong>same data</strong>, you're just checking memorization — not real learning. We split data into a <strong>training set</strong> (to learn from) and a <strong>test set</strong> (to evaluate on). This is how we measure generalization.
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Split Visualizer</div>
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Train Fraction</label>
+        <input type="range" id="splitSlider" min="0.1" max="0.95" step="0.05" value="0.8">
+        <span class="val-display" id="splitVal">80%</span>
+      </div>
+      <button class="btn btn-orange" onclick="doSplit()">Apply Split</button>
+    </div>
+    <canvas id="splitCanvas" width="1000" height="450"></canvas>
+    <div class="metric-row" id="splitMetrics">
+      <div class="metric-box"><div class="metric-label">Train Points</div><div class="metric-value cyan" id="trainCount">—</div></div>
+      <div class="metric-box"><div class="metric-label">Test Points</div><div class="metric-value orange" id="testCount">—</div></div>
+      <div class="metric-box"><div class="metric-label">Split Ratio</div><div class="metric-value green" id="splitRatio">—</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Checkpoint Quiz</div>
+    <div class="quiz-box" id="quiz1">
+      <div class="question">You train a model on all 300 points and get 0.001 MSE on those same 300 points. Should you celebrate?</div>
+      <div class="options">
+        <button class="opt-btn" onclick="checkQuiz(1, this, 0)">A) Yes! Low error means the model is great</button>
+        <button class="opt-btn" onclick="checkQuiz(1, this, 1)">B) No — evaluating on training data measures memorization, not generalization</button>
+        <button class="opt-btn" onclick="checkQuiz(1, this, 2)">C) Only if the MSE is exactly zero</button>
+        <button class="opt-btn" onclick="checkQuiz(1, this, 3)">D) Yes, if you used regularization</button>
+      </div>
+      <div class="quiz-feedback" id="quiz1fb"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======== STAGE 2: REGRESSION ======== -->
+<div class="stage" id="stage2">
+  <div class="panel">
+    <div class="panel-title">Mission 3: Linear Regression + L2</div>
+    <div class="explain">
+      We'll fit ŷ = m·t + b to the noisy data using <strong>gradient descent</strong>. The true curve is cubic, so a line <em>can't</em> fit perfectly — that's the point. We also add an <strong>L2 penalty</strong> (λ·m²) to prevent the slope from overreacting to noise.
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Gradient Descent Control Room</div>
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Learning Rate</label>
+        <input type="range" id="lrSlider" min="0.001" max="0.05" step="0.001" value="0.01">
+        <span class="val-display" id="lrVal">0.010</span>
+      </div>
+      <div class="control-group">
+        <label>Lambda (λ)</label>
+        <input type="range" id="lamSlider" min="0" max="0.5" step="0.01" value="0.05">
+        <span class="val-display" id="lamVal">0.05</span>
+      </div>
+      <div class="control-group">
+        <label>Epochs</label>
+        <input type="range" id="epochSlider" min="100" max="3000" step="100" value="1000">
+        <span class="val-display" id="epochVal">1000</span>
+      </div>
+      <button class="btn btn-green" onclick="trainRegression()">▶ TRAIN</button>
+    </div>
+    <canvas id="regCanvas" width="1000" height="450"></canvas>
+    <div class="metric-row">
+      <div class="metric-box"><div class="metric-label">Slope (m)</div><div class="metric-value cyan" id="regM">—</div></div>
+      <div class="metric-box"><div class="metric-label">Intercept (b)</div><div class="metric-value green" id="regB">—</div></div>
+      <div class="metric-box"><div class="metric-label">Train MSE</div><div class="metric-value orange" id="regTrainMSE">—</div></div>
+      <div class="metric-box"><div class="metric-label">Test MSE</div><div class="metric-value yellow" id="regTestMSE">—</div></div>
+    </div>
+    <div class="readout" id="regReadout">Awaiting training...</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Lambda Lab — See L2 in Action</div>
+    <div class="explain">Click each button to train with a different λ value and watch how the slope changes. Higher λ → slope gets pulled toward 0 → more stable but potentially underfitting.</div>
+    <div class="controls-row">
+      <button class="btn" onclick="lambdaLab(0)">λ = 0</button>
+      <button class="btn" onclick="lambdaLab(0.05)">λ = 0.05</button>
+      <button class="btn" onclick="lambdaLab(0.2)">λ = 0.2</button>
+      <button class="btn btn-red" onclick="lambdaLab(2.0)">λ = 2.0</button>
+    </div>
+    <div class="readout" id="lambdaReadout">Click a lambda value above...</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Checkpoint Quiz</div>
+    <div class="quiz-box" id="quiz2">
+      <div class="question">What happens to the slope (m) as λ increases?</div>
+      <div class="options">
+        <button class="opt-btn" onclick="checkQuiz(2, this, 0)">A) m gets larger — more aggressive fitting</button>
+        <button class="opt-btn" onclick="checkQuiz(2, this, 1)">B) m shrinks toward zero — the penalty discourages large weights</button>
+        <button class="opt-btn" onclick="checkQuiz(2, this, 2)">C) m stays the same — λ only affects the bias</button>
+        <button class="opt-btn" onclick="checkQuiz(2, this, 3)">D) m becomes negative</button>
+      </div>
+      <div class="quiz-feedback" id="quiz2fb"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======== STAGE 3: CLASSIFICATION ======== -->
+<div class="stage" id="stage3">
+  <div class="panel">
+    <div class="panel-title">Mission 4: Logistic Regression + L2</div>
+    <div class="explain">
+      Now we classify: is the tank at <strong>overflow risk</strong>? We use logistic regression: z = w·t + b, then p̂ = sigmoid(z). If p̂ ≥ 0.5, predict "DANGER" (1), else "SAFE" (0). We clip z inside sigmoid to prevent numerical overflow.
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Classification Control Room</div>
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Learning Rate</label>
+        <input type="range" id="clrSlider" min="0.01" max="0.5" step="0.01" value="0.1">
+        <span class="val-display" id="clrVal">0.10</span>
+      </div>
+      <div class="control-group">
+        <label>Lambda (λ)</label>
+        <input type="range" id="clamSlider" min="0" max="1.0" step="0.05" value="0.2">
+        <span class="val-display" id="clamVal">0.20</span>
+      </div>
+      <div class="control-group">
+        <label>Epochs</label>
+        <input type="range" id="cepochSlider" min="200" max="5000" step="200" value="2000">
+        <span class="val-display" id="cepochVal">2000</span>
+      </div>
+      <button class="btn btn-orange" onclick="trainClassification()">▶ TRAIN</button>
+    </div>
+    <canvas id="classCanvas" width="1000" height="450"></canvas>
+    <div class="metric-row">
+      <div class="metric-box"><div class="metric-label">Weight (w)</div><div class="metric-value cyan" id="clW">—</div></div>
+      <div class="metric-box"><div class="metric-label">Bias (b)</div><div class="metric-value green" id="clB">—</div></div>
+      <div class="metric-box"><div class="metric-label">Accuracy</div><div class="metric-value yellow" id="clAcc">—</div></div>
+      <div class="metric-box"><div class="metric-label">Precision</div><div class="metric-value orange" id="clPrec">—</div></div>
+      <div class="metric-box"><div class="metric-label">Recall</div><div class="metric-value red" id="clRec">—</div></div>
+      <div class="metric-box"><div class="metric-label">F1</div><div class="metric-value purple" id="clF1">—</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Threshold Explorer</div>
+    <div class="explain">The default threshold is 0.5. But what if you change it? Drag below to see how the decision boundary and metrics shift.</div>
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Threshold</label>
+        <input type="range" id="threshSlider" min="0.1" max="0.9" step="0.05" value="0.5">
+        <span class="val-display" id="threshVal">0.50</span>
+      </div>
+    </div>
+    <div class="metric-row" id="threshMetrics">
+      <div class="metric-box"><div class="metric-label">Accuracy</div><div class="metric-value yellow" id="thAcc">—</div></div>
+      <div class="metric-box"><div class="metric-label">Precision</div><div class="metric-value orange" id="thPrec">—</div></div>
+      <div class="metric-box"><div class="metric-label">Recall</div><div class="metric-value red" id="thRec">—</div></div>
+      <div class="metric-box"><div class="metric-label">F1</div><div class="metric-value purple" id="thF1">—</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Checkpoint Quiz</div>
+    <div class="quiz-box" id="quiz3">
+      <div class="question">Why do we clip z inside the sigmoid function?</div>
+      <div class="options">
+        <button class="opt-btn" onclick="checkQuiz(3, this, 0)">A) To make probabilities closer to 0.5</button>
+        <button class="opt-btn" onclick="checkQuiz(3, this, 1)">B) To prevent e^(-z) from overflowing when z is very large or very negative, which causes NaN</button>
+        <button class="opt-btn" onclick="checkQuiz(3, this, 2)">C) Clipping is just a coding style preference</button>
+        <button class="opt-btn" onclick="checkQuiz(3, this, 3)">D) It makes training faster by reducing gradient size</button>
+      </div>
+      <div class="quiz-feedback" id="quiz3fb"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======== STAGE 4: DIAGNOSTICS ======== -->
+<div class="stage" id="stage4">
+  <div class="panel">
+    <div class="panel-title">Mission 5: Diagnostics & Interpretation</div>
+    <div class="explain">
+      A good ML engineer doesn't just train — they <strong>diagnose</strong>. Residual plots reveal model mismatch. Confusion matrices reveal classification failures. Let's explore both.
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Residual Analysis</div>
+    <div class="two-col">
+      <div>
+        <div style="text-align:center;font-family:'Share Tech Mono';font-size:0.7rem;color:var(--text-dim);margin-bottom:6px;">RESIDUALS VS PREDICTED</div>
+        <canvas id="residCanvas" width="500" height="370"></canvas>
+      </div>
+      <div>
+        <div style="text-align:center;font-family:'Share Tech Mono';font-size:0.7rem;color:var(--text-dim);margin-bottom:6px;">RESIDUAL DISTRIBUTION</div>
+        <canvas id="residHistCanvas" width="500" height="370"></canvas>
+      </div>
+    </div>
+    <div class="explain" style="margin-top:14px;">
+      <strong>Key insight:</strong> If your residual plot shows a clear pattern (like a curve), your model is systematically wrong — it's missing structure in the data. A good residual plot looks like random scatter around zero. Since we're fitting a line to a cubic, expect a visible curve!
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Confusion Matrix</div>
+    <div class="two-col">
+      <div>
+        <canvas id="confCanvas" width="500" height="420"></canvas>
+      </div>
+      <div>
+        <div style="text-align:center;font-family:'Share Tech Mono';font-size:0.7rem;color:var(--text-dim);margin-bottom:6px;">CLASSIFICATION METRICS</div>
+        <canvas id="metricsBarCanvas" width="500" height="420"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Final Checkpoint Quiz</div>
+    <div class="quiz-box" id="quiz4">
+      <div class="question">For this tank overflow scenario, which error type is more dangerous — and why?</div>
+      <div class="options">
+        <button class="opt-btn" onclick="checkQuiz(4, this, 0)">A) False positives — unnecessary alarms waste resources</button>
+        <button class="opt-btn" onclick="checkQuiz(4, this, 1)">B) False negatives — missing a real overflow risk could cause a safety disaster</button>
+        <button class="opt-btn" onclick="checkQuiz(4, this, 2)">C) Both are equally bad</button>
+        <button class="opt-btn" onclick="checkQuiz(4, this, 3)">D) Neither matters if accuracy is above 90%</button>
+      </div>
+      <div class="quiz-feedback" id="quiz4fb"></div>
+    </div>
+  </div>
+
+  <div id="finalCongrats" style="display:none;" class="panel congrats">
+    <h2>🎉 MISSION COMPLETE 🎉</h2>
+    <p style="color:var(--text-main);font-size:1rem;line-height:1.7;">You've explored noisy sensors, train/test splits, linear regression with L2 regularization, logistic classification, and diagnostic analysis. Now go crush that homework, Commander.</p>
+  </div>
+</div>
+
+<script>
+// ============== GLOBAL STATE ==============
+let DATA = { t: [], vClean: [], vNoisy: [], yClass: [] };
+let TRAIN = { t: [], v: [], y: [] };
+let TEST = { t: [], v: [], y: [] };
+let REG = { m: 0, b: 0, trained: false };
+let CLS = { w: 0, b: 0, trained: false };
+let quizAnswered = [false, false, false, false, false];
+let quizCorrect = 0;
+let stagesCompleted = [false, false, false, false, false];
+
+// ============== DATA GENERATION ==============
+function trueVolume(t) { return Math.pow(t - 4, 3) / 64 + 3.3; }
+function gaussianRandom() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+}
+
+function generateData() {
+  const n = 300;
+  const sigma = parseFloat(document.getElementById('noiseSlider').value);
+  DATA.t = []; DATA.vClean = []; DATA.vNoisy = []; DATA.yClass = [];
+  for (let i = 0; i < n; i++) {
+    const ti = (i / (n - 1)) * 10;
+    const vc = trueVolume(ti);
+    const vn = vc + gaussianRandom() * sigma;
+    DATA.t.push(ti);
+    DATA.vClean.push(vc);
+    DATA.vNoisy.push(vn);
+    DATA.yClass.push(vc > 4.5 ? 1 : 0);
+  }
+  drawNoiseCanvas();
+  doSplit();
+}
+
+// ============== DRAWING HELPERS ==============
+function getCtx(id) { return document.getElementById(id).getContext('2d'); }
+function dpr(canvas) {
+  const ctx = canvas.getContext('2d');
+  const r = window.devicePixelRatio || 1;
+  const w = canvas.width, h = canvas.height;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  // Keep logical size for simplicity
+  return ctx;
+}
+
+function drawAxes(ctx, w, h, xMin, xMax, yMin, yMax, xLabel, yLabel, pad) {
+  const p = pad || { l: 70, r: 30, t: 25, b: 55 };
+  ctx.strokeStyle = 'rgba(0,240,255,0.15)';
+  ctx.lineWidth = 1;
+  // Gridlines
+  for (let i = 0; i <= 5; i++) {
+    const y = p.t + (h - p.t - p.b) * (i / 5);
+    ctx.beginPath(); ctx.moveTo(p.l, y); ctx.lineTo(w - p.r, y); ctx.stroke();
+    const val = yMax - (yMax - yMin) * (i / 5);
+    ctx.fillStyle = '#5a6a7a';
+    ctx.font = '11px "Share Tech Mono"';
+    ctx.textAlign = 'right';
+    ctx.fillText(val.toFixed(1), p.l - 10, y + 4);
+  }
+  for (let i = 0; i <= 5; i++) {
+    const x = p.l + (w - p.l - p.r) * (i / 5);
+    ctx.beginPath(); ctx.moveTo(x, p.t); ctx.lineTo(x, h - p.b); ctx.stroke();
+    const val = xMin + (xMax - xMin) * (i / 5);
+    ctx.fillStyle = '#5a6a7a';
+    ctx.textAlign = 'center';
+    ctx.fillText(val.toFixed(1), x, h - p.b + 16);
+  }
+  // Labels
+  ctx.fillStyle = '#8899aa';
+  ctx.font = '12px "Exo 2"';
+  ctx.textAlign = 'center';
+  ctx.fillText(xLabel, (p.l + w - p.r) / 2, h - 8);
+  ctx.save();
+  ctx.translate(16, (p.t + h - p.b) / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(yLabel, 0, 0);
+  ctx.restore();
+
+  return {
+    toX: v => p.l + (v - xMin) / (xMax - xMin) * (w - p.l - p.r),
+    toY: v => p.t + (yMax - v) / (yMax - yMin) * (h - p.t - p.b)
+  };
+}
+
+function clearCanvas(id) {
+  const c = document.getElementById(id);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#0d1420';
+  ctx.fillRect(0, 0, c.width, c.height);
+  return ctx;
+}
+
+// ============== STAGE 0: NOISE VISUALIZATION ==============
+function drawNoiseCanvas() {
+  const c = document.getElementById('noiseCanvas');
+  const ctx = clearCanvas('noiseCanvas');
+  const w = c.width, h = c.height;
+
+  // Dynamic y-range based on actual data
+  const allV = DATA.vClean.concat(DATA.vNoisy);
+  const yDataMin = Math.min(...allV);
+  const yDataMax = Math.max(...allV);
+  const yPad = (yDataMax - yDataMin) * 0.12 + 0.3;
+  const yMin = Math.min(yDataMin - yPad, 1.5);
+  const yMax = Math.max(yDataMax + yPad, 5.5);
+  const { toX, toY } = drawAxes(ctx, w, h, 0, 10, yMin, yMax, 'Time (hours)', 'Volume');
+
+  // True curve
+  ctx.beginPath();
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 2.5;
+  for (let i = 0; i < DATA.t.length; i++) {
+    const x = toX(DATA.t[i]), y = toY(DATA.vClean[i]);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Overflow line
+  ctx.beginPath();
+  ctx.setLineDash([8, 6]);
+  ctx.strokeStyle = '#ff2255';
+  ctx.lineWidth = 2;
+  ctx.moveTo(toX(0), toY(4.5));
+  ctx.lineTo(toX(10), toY(4.5));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Noisy points
+  for (let i = 0; i < DATA.t.length; i++) {
+    const x = toX(DATA.t[i]), y = toY(DATA.vNoisy[i]);
+    const isOverflow = DATA.yClass[i] === 1;
+    ctx.beginPath();
+    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = isOverflow ? 'rgba(255,107,43,0.6)' : 'rgba(57,255,20,0.4)';
+    ctx.fill();
+  }
+
+  // Legend
+  const legendX = w - 220;
+  ctx.font = '11px "Share Tech Mono"';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#00f0ff'; ctx.fillText('— True Curve', legendX, 42);
+  ctx.fillStyle = '#ff2255'; ctx.fillText('--- Overflow @ 4.5', legendX, 58);
+  ctx.fillStyle = '#39ff14'; ctx.fillText('● Safe (noisy)', legendX, 74);
+  ctx.fillStyle = '#ff6b2b'; ctx.fillText('● Overflow (noisy)', legendX, 90);
+}
+
+// ============== STAGE 1: SPLIT ==============
+function doSplit() {
+  const frac = parseFloat(document.getElementById('splitSlider').value);
+  document.getElementById('splitVal').textContent = Math.round(frac * 100) + '%';
+  const n = DATA.t.length;
+  if (n === 0) return;
+
+  // Shuffle indices
+  const idx = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  const splitAt = Math.floor(n * frac);
+  TRAIN = { t: [], v: [], y: [] };
+  TEST = { t: [], v: [], y: [] };
+  for (let i = 0; i < n; i++) {
+    const k = idx[i];
+    const target = i < splitAt ? TRAIN : TEST;
+    target.t.push(DATA.t[k]);
+    target.v.push(DATA.vNoisy[k]);
+    target.y.push(DATA.yClass[k]);
+  }
+
+  document.getElementById('trainCount').textContent = TRAIN.t.length;
+  document.getElementById('testCount').textContent = TEST.t.length;
+  document.getElementById('splitRatio').textContent = Math.round(frac * 100) + '/' + Math.round((1 - frac) * 100);
+
+  drawSplitCanvas();
+}
+
+function drawSplitCanvas() {
+  const c = document.getElementById('splitCanvas');
+  const ctx = clearCanvas('splitCanvas');
+  const w = c.width, h = c.height;
+
+  // Dynamic y-range
+  const allV = TRAIN.v.concat(TEST.v);
+  const yDataMin = Math.min(...allV);
+  const yDataMax = Math.max(...allV);
+  const yPad = (yDataMax - yDataMin) * 0.12 + 0.3;
+  const yMin = Math.min(yDataMin - yPad, 1.5);
+  const yMax = Math.max(yDataMax + yPad, 5.5);
+  const { toX, toY } = drawAxes(ctx, w, h, 0, 10, yMin, yMax, 'Time (hours)', 'Volume');
+
+  // Train
+  for (const [i] of TRAIN.t.entries()) {
+    ctx.beginPath();
+    ctx.arc(toX(TRAIN.t[i]), toY(TRAIN.v[i]), 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,240,255,0.5)';
+    ctx.fill();
+  }
+  // Test
+  for (const [i] of TEST.t.entries()) {
+    ctx.beginPath();
+    ctx.arc(toX(TEST.t[i]), toY(TEST.v[i]), 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,107,43,0.7)';
+    ctx.fill();
+  }
+  ctx.font = '11px "Share Tech Mono"';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#00f0ff'; ctx.fillText('● Train', w - 160, 42);
+  ctx.fillStyle = '#ff6b2b'; ctx.fillText('● Test', w - 160, 58);
+}
+
+// ============== STAGE 2: REGRESSION ==============
+function trainRegression() {
+  const lr = parseFloat(document.getElementById('lrSlider').value);
+  const lam = parseFloat(document.getElementById('lamSlider').value);
+  const epochs = parseInt(document.getElementById('epochSlider').value);
+  if (TRAIN.t.length === 0) { alert('Generate data & split first!'); return; }
+
+  let m = 0, b = 0;
+  const n = TRAIN.t.length;
+  const readout = document.getElementById('regReadout');
+  readout.textContent = 'Training...';
+
+  for (let e = 0; e < epochs; e++) {
+    let dm = 0, db = 0;
+    for (let i = 0; i < n; i++) {
+      const pred = m * TRAIN.t[i] + b;
+      const err = pred - TRAIN.v[i];
+      dm += (2 / n) * err * TRAIN.t[i];
+      db += (2 / n) * err;
+    }
+    dm += 2 * lam * m; // L2 on m only
+    m -= lr * dm;
+    b -= lr * db;
+  }
+
+  REG.m = m; REG.b = b; REG.trained = true;
+
+  // MSE
+  const trainMSE = mse(TRAIN.t, TRAIN.v, m, b);
+  const testMSE = mse(TEST.t, TEST.v, m, b);
+
+  document.getElementById('regM').textContent = m.toFixed(4);
+  document.getElementById('regB').textContent = b.toFixed(4);
+  document.getElementById('regTrainMSE').textContent = trainMSE.toFixed(4);
+  document.getElementById('regTestMSE').textContent = testMSE.toFixed(4);
+
+  readout.textContent = `Training complete!  epochs=${epochs}  lr=${lr}  λ=${lam}\nm = ${m.toFixed(4)}, b = ${b.toFixed(4)}\nTrain MSE = ${trainMSE.toFixed(4)}, Test MSE = ${testMSE.toFixed(4)}`;
+
+  drawRegCanvas();
+  drawDiagnostics();
+  stagesCompleted[2] = true;
+  updateProgress();
+}
+
+function mse(t, v, m, b) {
+  let s = 0;
+  for (let i = 0; i < t.length; i++) s += Math.pow(v[i] - (m * t[i] + b), 2);
+  return s / t.length;
+}
+
+function drawRegCanvas() {
+  const c = document.getElementById('regCanvas');
+  const ctx = clearCanvas('regCanvas');
+  const w = c.width, h = c.height;
+
+  // Dynamic y-range
+  const allV = TRAIN.v.concat(TEST.v);
+  const yDataMin = Math.min(...allV);
+  const yDataMax = Math.max(...allV);
+  let yMin = yDataMin, yMax = yDataMax;
+  if (REG.trained) {
+    const lineY0 = REG.m * 0 + REG.b;
+    const lineY10 = REG.m * 10 + REG.b;
+    yMin = Math.min(yMin, lineY0, lineY10);
+    yMax = Math.max(yMax, lineY0, lineY10);
+  }
+  const yPad = (yMax - yMin) * 0.12 + 0.3;
+  yMin = Math.min(yMin - yPad, 1.5);
+  yMax = Math.max(yMax + yPad, 5.5);
+  const { toX, toY } = drawAxes(ctx, w, h, 0, 10, yMin, yMax, 'Time (hours)', 'Volume');
+
+  // Train points
+  for (let i = 0; i < TRAIN.t.length; i++) {
+    ctx.beginPath();
+    ctx.arc(toX(TRAIN.t[i]), toY(TRAIN.v[i]), 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,240,255,0.35)';
+    ctx.fill();
+  }
+  // Test points
+  for (let i = 0; i < TEST.t.length; i++) {
+    ctx.beginPath();
+    ctx.arc(toX(TEST.t[i]), toY(TEST.v[i]), 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,107,43,0.6)';
+    ctx.fill();
+  }
+  // Regression line
+  if (REG.trained) {
+    ctx.beginPath();
+    ctx.strokeStyle = '#39ff14';
+    ctx.lineWidth = 3;
+    ctx.moveTo(toX(0), toY(REG.m * 0 + REG.b));
+    ctx.lineTo(toX(10), toY(REG.m * 10 + REG.b));
+    ctx.stroke();
+
+    // True curve for reference
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(0,240,255,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    for (let i = 0; i <= 100; i++) {
+      const ti = i / 10;
+      const x = toX(ti), y = toY(trueVolume(ti));
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.font = '11px "Share Tech Mono"';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#39ff14'; ctx.fillText('— Fitted Line', w - 210, 42);
+  ctx.fillStyle = 'rgba(0,240,255,0.5)'; ctx.fillText('--- True Curve', w - 210, 58);
+}
+
+function lambdaLab(lam) {
+  const lr = 0.01, epochs = 1000;
+  if (TRAIN.t.length === 0) { alert('Generate data & split first!'); return; }
+  let m = 0, b = 0;
+  const n = TRAIN.t.length;
+  for (let e = 0; e < epochs; e++) {
+    let dm = 0, db = 0;
+    for (let i = 0; i < n; i++) {
+      const err = (m * TRAIN.t[i] + b) - TRAIN.v[i];
+      dm += (2 / n) * err * TRAIN.t[i];
+      db += (2 / n) * err;
+    }
+    dm += 2 * lam * m;
+    m -= lr * dm;
+    b -= lr * db;
+  }
+  const testMSE = mse(TEST.t, TEST.v, m, b);
+  document.getElementById('lambdaReadout').textContent =
+    `λ = ${lam}  →  m = ${m.toFixed(4)}, b = ${b.toFixed(4)}, Test MSE = ${testMSE.toFixed(4)}\n` +
+    (lam === 0 ? '⚠ No regularization — slope reacts freely to noise' :
+     lam <= 0.1 ? '✓ Light regularization — slight slope dampening' :
+     lam <= 0.5 ? '⚡ Moderate regularization — slope noticeably smaller' :
+     '🛑 Heavy regularization — slope crushed toward zero (underfitting!)');
+}
+
+// ============== STAGE 3: CLASSIFICATION ==============
+function sigmoid(z) {
+  z = Math.max(-500, Math.min(500, z)); // clip
+  return 1 / (1 + Math.exp(-z));
+}
+
+function trainClassification() {
+  const lr = parseFloat(document.getElementById('clrSlider').value);
+  const lam = parseFloat(document.getElementById('clamSlider').value);
+  const epochs = parseInt(document.getElementById('cepochSlider').value);
+  if (TRAIN.t.length === 0) { alert('Generate data & split first!'); return; }
+
+  let w = 0, b = 0;
+  const n = TRAIN.t.length;
+
+  for (let e = 0; e < epochs; e++) {
+    let dw = 0, db = 0;
+    for (let i = 0; i < n; i++) {
+      const z = w * TRAIN.t[i] + b;
+      const p = sigmoid(z);
+      const err = p - TRAIN.y[i];
+      dw += (1 / n) * err * TRAIN.t[i];
+      db += (1 / n) * err;
+    }
+    dw += 2 * lam * w; // L2 on w only
+    w -= lr * dw;
+    b -= lr * db;
+  }
+
+  CLS.w = w; CLS.b = b; CLS.trained = true;
+
+  document.getElementById('clW').textContent = w.toFixed(4);
+  document.getElementById('clB').textContent = b.toFixed(4);
+
+  updateClassMetrics(0.5);
+  drawClassCanvas();
+  drawDiagnostics();
+  stagesCompleted[3] = true;
+  updateProgress();
+}
+
+function updateClassMetrics(thresh) {
+  if (!CLS.trained) return;
+  const metrics = computeClassMetrics(TEST.t, TEST.y, CLS.w, CLS.b, thresh);
+  document.getElementById('clAcc').textContent = metrics.accuracy.toFixed(3);
+  document.getElementById('clPrec').textContent = metrics.precision.toFixed(3);
+  document.getElementById('clRec').textContent = metrics.recall.toFixed(3);
+  document.getElementById('clF1').textContent = metrics.f1.toFixed(3);
+
+  document.getElementById('thAcc').textContent = metrics.accuracy.toFixed(3);
+  document.getElementById('thPrec').textContent = metrics.precision.toFixed(3);
+  document.getElementById('thRec').textContent = metrics.recall.toFixed(3);
+  document.getElementById('thF1').textContent = metrics.f1.toFixed(3);
+}
+
+function computeClassMetrics(t, y, w, b, thresh) {
+  let tp = 0, tn = 0, fp = 0, fn = 0;
+  for (let i = 0; i < t.length; i++) {
+    const p = sigmoid(w * t[i] + b);
+    const pred = p >= thresh ? 1 : 0;
+    if (pred === 1 && y[i] === 1) tp++;
+    else if (pred === 0 && y[i] === 0) tn++;
+    else if (pred === 1 && y[i] === 0) fp++;
+    else fn++;
+  }
+  const accuracy = (tp + tn) / (tp + tn + fp + fn);
+  const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
+  const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
+  const f1 = precision + recall > 0 ? 2 * precision * recall / (precision + recall) : 0;
+  return { tp, tn, fp, fn, accuracy, precision, recall, f1 };
+}
+
+function drawClassCanvas() {
+  const c = document.getElementById('classCanvas');
+  const ctx = clearCanvas('classCanvas');
+  const w = c.width, h = c.height;
+  const { toX, toY } = drawAxes(ctx, w, h, 0, 10, -0.1, 1.1, 'Time (hours)', 'P(Overflow)');
+
+  // Sigmoid curve
+  ctx.beginPath();
+  ctx.strokeStyle = '#b44aff';
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 200; i++) {
+    const ti = i / 20;
+    const p = sigmoid(CLS.w * ti + CLS.b);
+    const x = toX(ti), y = toY(p);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Threshold line
+  ctx.beginPath();
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = '#ffe030';
+  ctx.lineWidth = 1.5;
+  ctx.moveTo(toX(0), toY(0.5));
+  ctx.lineTo(toX(10), toY(0.5));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Data points
+  for (let i = 0; i < TEST.t.length; i++) {
+    const p = sigmoid(CLS.w * TEST.t[i] + CLS.b);
+    ctx.beginPath();
+    ctx.arc(toX(TEST.t[i]), toY(TEST.y[i] + (Math.random() - 0.5) * 0.06), 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = TEST.y[i] === 1 ? 'rgba(255,107,43,0.7)' : 'rgba(57,255,20,0.5)';
+    ctx.fill();
+  }
+
+  ctx.font = '11px "Share Tech Mono"';
+  ctx.textAlign = 'left';
+  const legendX = w - 260;
+  ctx.fillStyle = '#b44aff'; ctx.fillText('— Sigmoid P(overflow)', legendX, 42);
+  ctx.fillStyle = '#ffe030'; ctx.fillText('--- Threshold 0.5', legendX, 58);
+  ctx.fillStyle = '#ff6b2b'; ctx.fillText('● Overflow', legendX, 74);
+  ctx.fillStyle = '#39ff14'; ctx.fillText('● Safe', legendX, 90);
+}
+
+// ============== STAGE 4: DIAGNOSTICS ==============
+function drawDiagnostics() {
+  if (REG.trained) drawResiduals();
+  if (CLS.trained) drawConfusion();
+}
+
+function drawResiduals() {
+  // Residual scatter
+  const c1 = document.getElementById('residCanvas');
+  const ctx1 = clearCanvas('residCanvas');
+  const w1 = c1.width, h1 = c1.height;
+
+  const preds = TEST.t.map(ti => REG.m * ti + REG.b);
+  const resids = TEST.v.map((vi, i) => vi - preds[i]);
+  const predMin = Math.min(...preds) - 0.5, predMax = Math.max(...preds) + 0.5;
+  const resMin = Math.min(...resids) - 0.2, resMax = Math.max(...resids) + 0.2;
+
+  const { toX, toY } = drawAxes(ctx1, w1, h1, predMin, predMax, resMin, resMax, 'Predicted', 'Residual', { l: 65, r: 20, t: 20, b: 50 });
+
+  // Zero line
+  ctx1.beginPath();
+  ctx1.strokeStyle = 'rgba(255,224,48,0.4)';
+  ctx1.lineWidth = 1.5;
+  ctx1.setLineDash([6, 4]);
+  ctx1.moveTo(toX(predMin), toY(0));
+  ctx1.lineTo(toX(predMax), toY(0));
+  ctx1.stroke();
+  ctx1.setLineDash([]);
+
+  for (let i = 0; i < preds.length; i++) {
+    ctx1.beginPath();
+    ctx1.arc(toX(preds[i]), toY(resids[i]), 3, 0, Math.PI * 2);
+    ctx1.fillStyle = 'rgba(0,240,255,0.5)';
+    ctx1.fill();
+  }
+
+  // Histogram
+  const c2 = document.getElementById('residHistCanvas');
+  const ctx2 = clearCanvas('residHistCanvas');
+  const w2 = c2.width, h2 = c2.height;
+  const bins = 20;
+  const binW = (resMax - resMin) / bins;
+  const counts = new Array(bins).fill(0);
+  resids.forEach(r => {
+    let bi = Math.floor((r - resMin) / binW);
+    if (bi >= bins) bi = bins - 1;
+    if (bi < 0) bi = 0;
+    counts[bi]++;
+  });
+  const maxCount = Math.max(...counts);
+  const pad = { l: 65, r: 20, t: 20, b: 50 };
+  const { toX: toX2, toY: toY2 } = drawAxes(ctx2, w2, h2, resMin, resMax, 0, maxCount * 1.15, 'Residual', 'Count', pad);
+
+  for (let i = 0; i < bins; i++) {
+    const x1 = toX2(resMin + i * binW);
+    const x2p = toX2(resMin + (i + 1) * binW);
+    const y1 = toY2(counts[i]);
+    const y0 = toY2(0);
+    ctx2.fillStyle = 'rgba(0,240,255,0.4)';
+    ctx2.fillRect(x1 + 1, y1, x2p - x1 - 2, y0 - y1);
+    ctx2.strokeStyle = 'rgba(0,240,255,0.7)';
+    ctx2.strokeRect(x1 + 1, y1, x2p - x1 - 2, y0 - y1);
+  }
+}
+
+function drawConfusion() {
+  const metrics = computeClassMetrics(TEST.t, TEST.y, CLS.w, CLS.b, 0.5);
+  const { tp, tn, fp, fn } = metrics;
+
+  // Confusion matrix
+  const c = document.getElementById('confCanvas');
+  const ctx = clearCanvas('confCanvas');
+  const w = c.width, h = c.height;
+  const cx = w / 2 + 15; // shift right to make room for ACTUAL label
+  const cy = h / 2 + 15; // shift down to make room for column headers
+  const sz = 110;
+  const gap = 6;
+
+  ctx.font = '11px "Share Tech Mono"';
+  ctx.fillStyle = '#8899aa';
+  ctx.textAlign = 'center';
+  ctx.fillText('PREDICTED', cx, 25);
+  ctx.fillText('0 (Safe)', cx - sz / 2 - gap / 2, 45);
+  ctx.fillText('1 (Overflow)', cx + sz / 2 + gap / 2, 45);
+
+  ctx.save();
+  ctx.translate(18, cy + 10);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('ACTUAL', 0, 0);
+  ctx.restore();
+
+  ctx.fillText('0', 50, cy - sz / 2 - gap / 2 + 10);
+  ctx.fillText('1', 50, cy + sz / 2 + gap / 2 + 10);
+
+  const boxes = [
+    { val: tn, x: cx - sz - gap / 2, y: cy - sz - gap / 2 + 10, color: 'rgba(57,255,20,0.15)', border: '#39ff14', label: 'TN' },
+    { val: fp, x: cx + gap / 2, y: cy - sz - gap / 2 + 10, color: 'rgba(255,224,48,0.1)', border: '#ffe030', label: 'FP' },
+    { val: fn, x: cx - sz - gap / 2, y: cy + gap / 2 + 10, color: 'rgba(255,34,85,0.15)', border: '#ff2255', label: 'FN' },
+    { val: tp, x: cx + gap / 2, y: cy + gap / 2 + 10, color: 'rgba(0,240,255,0.15)', border: '#00f0ff', label: 'TP' },
+  ];
+
+  boxes.forEach(bx => {
+    ctx.fillStyle = bx.color;
+    ctx.fillRect(bx.x, bx.y, sz, sz);
+    ctx.strokeStyle = bx.border;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx.x, bx.y, sz, sz);
+    ctx.font = 'bold 28px "Orbitron"';
+    ctx.fillStyle = bx.border;
+    ctx.textAlign = 'center';
+    ctx.fillText(bx.val, bx.x + sz / 2, bx.y + sz / 2 + 5);
+    ctx.font = '11px "Share Tech Mono"';
+    ctx.fillStyle = '#8899aa';
+    ctx.fillText(bx.label, bx.x + sz / 2, bx.y + sz - 10);
+  });
+
+  // Metrics bar chart
+  const c2 = document.getElementById('metricsBarCanvas');
+  const ctx2 = clearCanvas('metricsBarCanvas');
+  const w2 = c2.width, h2 = c2.height;
+
+  const bars = [
+    { label: 'Accuracy', val: metrics.accuracy, color: '#ffe030' },
+    { label: 'Precision', val: metrics.precision, color: '#ff6b2b' },
+    { label: 'Recall', val: metrics.recall, color: '#ff2255' },
+    { label: 'F1', val: metrics.f1, color: '#b44aff' },
+  ];
+  const pad = { l: 90, r: 70, t: 40, b: 30 };
+  const barH = 40, barGap = 25;
+  const maxW = w2 - pad.l - pad.r;
+
+  bars.forEach((bar, i) => {
+    const y = pad.t + i * (barH + barGap);
+    ctx2.fillStyle = 'rgba(255,255,255,0.03)';
+    ctx2.fillRect(pad.l, y, maxW, barH);
+    ctx2.fillStyle = bar.color;
+    ctx2.fillRect(pad.l, y, maxW * bar.val, barH);
+    ctx2.strokeStyle = bar.color;
+    ctx2.lineWidth = 1;
+    ctx2.strokeRect(pad.l, y, maxW, barH);
+
+    ctx2.font = '12px "Share Tech Mono"';
+    ctx2.fillStyle = '#c8d6e5';
+    ctx2.textAlign = 'right';
+    ctx2.fillText(bar.label, pad.l - 10, y + barH / 2 + 4);
+
+    ctx2.font = 'bold 14px "Orbitron"';
+    ctx2.fillStyle = bar.color;
+    ctx2.textAlign = 'left';
+    ctx2.fillText(bar.val.toFixed(3), pad.l + maxW * bar.val + 8, y + barH / 2 + 5);
+  });
+}
+
+// ============== QUIZZES ==============
+const quizAnswers = [1, 1, 1, 1, 1]; // correct option index for each quiz
+const quizExplanations = [
+  ["Nope — noisy data is used as input features. The labels come from the true physical state.",
+   "Correct! The true physical state determines real risk. The sensor reading is just a noisy measurement of that truth. That's why the boundary looks 'fuzzy' — noisy readings near the threshold can appear on the wrong side.",
+   "We don't discard noisy data — we train on it! The labels are separate from inputs.",
+   "Computation speed isn't the reason — it's about what determines real-world danger."],
+  ["Low training error alone doesn't mean the model generalizes. It could be memorizing noise.",
+   "Exactly! Evaluating on training data tells you about memorization, not generalization. You need a held-out test set to know if the model will work on unseen data.",
+   "There's nothing special about zero — any evaluation on training data is suspect.",
+   "Regularization helps but doesn't fix the fundamental issue of evaluating on training data."],
+  ["Higher λ penalizes large m more, so m gets smaller, not larger.",
+   "Correct! The L2 penalty λ·m² adds a cost for large slopes. As λ grows, the gradient pulls m toward zero. This prevents the model from overreacting to noise, but too much λ causes underfitting.",
+   "λ specifically penalizes the weight m (not the bias b), so m definitely changes.",
+   "m shrinks toward zero, it doesn't necessarily flip sign."],
+  ["Clipping doesn't affect the output range — sigmoid already outputs [0,1].",
+   "Correct! When z is very large negative, e^(-z) becomes astronomically large and can overflow to Infinity. When z is very large positive, we get e^(very negative) which underflows to 0. Clipping z to a safe range (like [-500, 500]) prevents NaN/Inf errors.",
+   "Clipping is essential for numerical stability, not just style.",
+   "Clipping doesn't directly affect gradient magnitude — it prevents overflow errors."],
+  ["False positives are inconvenient but not dangerous.",
+   "Correct! A false negative means the system says 'SAFE' when there's actually overflow risk. In a safety-critical scenario, missing real danger could lead to tank overflow, equipment damage, or injury. False positives just trigger unnecessary alarms — annoying, but safe.",
+   "In safety systems, the costs are asymmetric — missing danger is worse than false alarms.",
+   "High accuracy can mask dangerous false negatives, especially with imbalanced classes."]
+];
+
+function checkQuiz(quizIdx, btn, optIdx) {
+  if (quizAnswered[quizIdx]) return;
+  quizAnswered[quizIdx] = true;
+
+  const correct = quizAnswers[quizIdx];
+  const fb = document.getElementById('quiz' + quizIdx + 'fb');
+  const buttons = btn.parentElement.querySelectorAll('.opt-btn');
+
+  buttons.forEach((b, i) => {
+    if (i === correct) b.classList.add('correct');
+    else if (i === optIdx && i !== correct) b.classList.add('wrong');
+    b.style.pointerEvents = 'none';
+  });
+
+  if (optIdx === correct) {
+    quizCorrect++;
+    fb.className = 'quiz-feedback show correct-fb';
+    fb.textContent = '✓ ' + quizExplanations[quizIdx][optIdx];
+  } else {
+    fb.className = 'quiz-feedback show wrong-fb';
+    fb.textContent = '✗ ' + quizExplanations[quizIdx][optIdx] + '\n\nCorrect answer: ' + quizExplanations[quizIdx][correct];
+  }
+
+  document.getElementById('quizScore').textContent = quizCorrect;
+  stagesCompleted[quizIdx] = true;
+  updateProgress();
+}
+
+// ============== NAVIGATION ==============
+function showStage(idx) {
+  document.querySelectorAll('.stage').forEach((s, i) => {
+    s.classList.toggle('active', i === idx);
+  });
+  document.querySelectorAll('.nav-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === idx);
+  });
+  // Redraw diagnostics when switching to stage 4
+  if (idx === 4) drawDiagnostics();
+}
+
+function updateProgress() {
+  const done = stagesCompleted.filter(Boolean).length;
+  document.getElementById('scoreDisplay').textContent = done + ' / 5';
+  if (done === 5) {
+    document.getElementById('finalCongrats').style.display = 'block';
+  }
+}
+
+// ============== SLIDER LISTENERS ==============
+document.getElementById('noiseSlider').addEventListener('input', e => {
+  document.getElementById('noiseVal').textContent = parseFloat(e.target.value).toFixed(2);
+  generateData();
+});
+document.getElementById('splitSlider').addEventListener('input', e => {
+  document.getElementById('splitVal').textContent = Math.round(e.target.value * 100) + '%';
+});
+document.getElementById('lrSlider').addEventListener('input', e => {
+  document.getElementById('lrVal').textContent = parseFloat(e.target.value).toFixed(3);
+});
+document.getElementById('lamSlider').addEventListener('input', e => {
+  document.getElementById('lamVal').textContent = parseFloat(e.target.value).toFixed(2);
+});
+document.getElementById('epochSlider').addEventListener('input', e => {
+  document.getElementById('epochVal').textContent = e.target.value;
+});
+document.getElementById('clrSlider').addEventListener('input', e => {
+  document.getElementById('clrVal').textContent = parseFloat(e.target.value).toFixed(2);
+});
+document.getElementById('clamSlider').addEventListener('input', e => {
+  document.getElementById('clamVal').textContent = parseFloat(e.target.value).toFixed(2);
+});
+document.getElementById('cepochSlider').addEventListener('input', e => {
+  document.getElementById('cepochVal').textContent = e.target.value;
+});
+document.getElementById('threshSlider').addEventListener('input', e => {
+  document.getElementById('threshVal').textContent = parseFloat(e.target.value).toFixed(2);
+  updateClassMetrics(parseFloat(e.target.value));
+});
+
+// ============== INIT ==============
+generateData();
+</script>
+</body>
+</html>
