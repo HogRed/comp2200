@@ -256,7 +256,7 @@ def plot_weight_evolution(clf, y_train, save_path=None):
     # END YOUR CODE
 
 
-def compare_with_sklearn(X_train, y_train, X_test, y_test, n_estimators=50):
+def compare_with_sklearn(X_train, y_train, X_test, y_test, n_estimators=100):
     """
     Compare your AdaBoost implementation with scikit-learn's.
 
@@ -302,7 +302,7 @@ def main():
     # Step 2: Train/test split
     print("\n[2] Splitting data (80/20)...")
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
+        X, y, test_size=0.2, random_state=42
     )
     print(f"    Training samples: {len(X_train)}")
     print(f"    Test samples: {len(X_test)}")
@@ -349,29 +349,34 @@ def main():
 
 
 # =============================================================================
+# BONUS CHALLENGES (Optional)
+# =============================================================================
+
+def plot_decision_boundary(clf, X, y, feature_indices=(0, 1)):
+    """
+    BONUS: Plot the decision boundary using only two features.
+
+    This helps visualize how the ensemble decision boundary becomes
+    more complex as more stumps are added.
+    """
+    # YOUR CODE HERE (optional)
+    pass
+
+
+def experiment_with_n_estimators():
+    """
+    BONUS: Experiment with different numbers of boosting rounds.
+
+    Plot training and test accuracy vs n_estimators.
+    Does AdaBoost overfit with many rounds?
+    """
+    # YOUR CODE HERE (optional)
+    pass
+
+
+# =============================================================================
 # RUN
 # =============================================================================
 
 if __name__ == "__main__":
     main()
-
-# =============================================================================
-# CRITICAL THINKING QUESTIONS
-# =============================================================================
-
-# Q1. (2 pts) In AdaBoost, the weight update rule increases the weight of misclassified samples
-# and decreases the weight of correctly classified samples. Explain why this re-weighting strategy
-# leads to a strong classifier, connecting your answer to how the confidence value α_t and the
-# weighted error ε_t interact. What would happen to α_t if a weak learner performed no better
-# than random guessing (i.e., ε_t = 0.5)?
-
-# Q2. (2 pts) AdaBoost is sometimes described as a method that primarily reduces bias rather
-# than variance. In your own words, explain what this means in the context of the bias-variance
-# tradeoff. Why might combining many high-bias weak learners (decision stumps) result in a
-# low-bias ensemble, while a technique like bagging (e.g., Random Forests) is typically described
-# as reducing variance instead?
-
-# Q3. (1 pt) Suppose your dataset contained a significant number of mislabeled samples (label
-# noise). Based on how AdaBoost updates sample weights, explain why boosting can be especially
-# sensitive to noisy labels. What observable symptom would you expect to see in the
-# weight evolution plot if several noisy samples were present?

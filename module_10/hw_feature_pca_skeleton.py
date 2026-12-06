@@ -25,7 +25,6 @@ from sklearn.model_selection import train_test_split
 # PART 0: DATA LOADING (PROVIDED - DO NOT MODIFY)
 # =============================================================================
 
-
 def load_penguins():
     """
     Load the Palmer Penguins dataset from a CSV URL.
@@ -40,7 +39,7 @@ def load_penguins():
 
     url = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/penguins.csv"
     response = urllib.request.urlopen(url)
-    lines = response.read().decode("utf-8").splitlines()
+    lines = response.read().decode('utf-8').splitlines()
     reader = csv.reader(lines)
     header = next(reader)
 
@@ -49,15 +48,13 @@ def load_penguins():
     rows = []
     for row in reader:
         # Skip rows with any missing values
-        if "" in row or "." in row:
+        if '' in row or '.' in row:
             continue
         rows.append(row)
 
     # Separate target (species) from features
     y = np.array([row[0] for row in rows])
-    feature_names = header[
-        1:
-    ]  # island, bill_length, bill_depth, flipper_length, body_mass, sex
+    feature_names = header[1:]  # island, bill_length, bill_depth, flipper_length, body_mass, sex
     X_raw = [row[1:] for row in rows]
 
     print(f"    Loaded {len(X_raw)} samples (after dropping NaN)")
@@ -70,7 +67,6 @@ def load_penguins():
 # =============================================================================
 # PART 1: FEATURE ENCODING (4 points)
 # =============================================================================
-
 
 def one_hot_encode(X, column_idx):
     """
@@ -156,7 +152,6 @@ def prepare_features(X_raw):
 # PART 2: FEATURE SCALING (2 points)
 # =============================================================================
 
-
 def fit_scaler(X_train):
     """
     Compute the mean and standard deviation of each feature from training data.
@@ -218,7 +213,6 @@ def transform_scaler(X, mean, std):
 # =============================================================================
 # PART 3: PCA FROM SCRATCH (7 points)
 # =============================================================================
-
 
 def compute_covariance_matrix(X):
     """
@@ -325,7 +319,6 @@ def pca_transform(X, mean, components):
 # PART 4: ANALYSIS & VISUALIZATION (4 points)
 # =============================================================================
 
-
 def plot_pca_scatter(X_pca, y, save_path=None):
     """
     Create a 2D scatter plot of the first two principal components,
@@ -380,15 +373,8 @@ def plot_explained_variance(explained_variance_ratio, save_path=None):
     # END YOUR CODE
 
 
-def compare_with_sklearn(
-    X_train_scaled,
-    X_test_scaled,
-    y_train,
-    y_test,
-    my_components,
-    my_mean,
-    my_explained_variance_ratio,
-):
+def compare_with_sklearn(X_train_scaled, X_test_scaled, y_train, y_test,
+                         my_components, my_mean, my_explained_variance_ratio):
     """
     Compare your PCA implementation with scikit-learn's PCA.
 
@@ -482,7 +468,6 @@ def interpret_loadings(components, feature_names, n_top=3):
 # PART 6: MAIN - PUT IT ALL TOGETHER
 # =============================================================================
 
-
 def main():
     """
     Main function to run the complete Feature Engineering & PCA pipeline.
@@ -504,6 +489,9 @@ def main():
     X = None  # Replace with your implementation
     encoded_feature_names = None  # Replace with your implementation
 
+    # print(f"    Encoded shape: {X.shape}")
+    # print(f"    Feature names: {encoded_feature_names}")
+
     # --------------
     # END YOUR CODE
 
@@ -521,6 +509,14 @@ def main():
     # --------------
     # Fit the scaler on X_train, then transform both X_train and X_test
 
+    # mean, std = fit_scaler(X_train)
+    # X_train_scaled = transform_scaler(X_train, mean, std)
+    # X_test_scaled = transform_scaler(X_test, mean, std)
+
+    # Verify: training data should have mean ~0, std ~1
+    # print(f"    Train mean (should be ~0): {X_train_scaled.mean(axis=0).round(4)}")
+    # print(f"    Train std  (should be ~1): {X_train_scaled.std(axis=0).round(4)}")
+
     # --------------
     # END YOUR CODE
 
@@ -528,6 +524,17 @@ def main():
     print("\n[5] Performing PCA...")
     # YOUR CODE HERE
     # --------------
+    # Fit PCA on X_train_scaled, then transform both train and test
+
+    # pca_mean, components, explained_var = pca_fit(X_train_scaled, n_components=9)
+    # X_train_pca = pca_transform(X_train_scaled, pca_mean, components)
+    # X_test_pca = pca_transform(X_test_scaled, pca_mean, components)
+
+    # Print explained variance
+    # print(f"    Explained variance ratio: {explained_var.round(4)}")
+    # print(f"    Cumulative variance: {np.cumsum(explained_var).round(4)}")
+    # print(f"    Components needed for 95% variance: "
+    #       f"{np.argmax(np.cumsum(explained_var) >= 0.95) + 1}")
 
     # --------------
     # END YOUR CODE
@@ -536,6 +543,10 @@ def main():
     print("\n[6] Creating visualizations...")
     # YOUR CODE HERE
     # --------------
+    # Call plot_pca_scatter() and plot_explained_variance()
+
+    # plot_pca_scatter(X_train_pca[:, :2], y_train, save_path='pca_scatter.png')
+    # plot_explained_variance(explained_var, save_path='pca_variance.png')
 
     # --------------
     # END YOUR CODE
@@ -545,6 +556,12 @@ def main():
     print("-" * 40)
     # YOUR CODE HERE
     # --------------
+
+    # compare_with_sklearn(X_train_scaled, X_test_scaled, y_train, y_test,
+    #                      components, pca_mean, explained_var)
+
+    # print("\n    PC1 Loadings (top features):")
+    # interpret_loadings(components, encoded_feature_names)
 
     # --------------
     # END YOUR CODE

@@ -27,7 +27,7 @@ from sklearn.model_selection import train_test_split
 
 
 # =============================================================================
-# PART 1: IMPURITY MEASURES
+# PART 1: IMPURITY MEASURES (4 points)
 # =============================================================================
 
 def gini_impurity(y):
@@ -100,7 +100,7 @@ def entropy(y):
 
 
 # =============================================================================
-# PART 2: INFORMATION GAIN
+# PART 2: INFORMATION GAIN (3 points)
 # =============================================================================
 
 def information_gain(y, left_mask, impurity_func=gini_impurity):
@@ -140,7 +140,7 @@ def information_gain(y, left_mask, impurity_func=gini_impurity):
 
 
 # =============================================================================
-# PART 3: FINDING THE BEST SPLIT
+# PART 3: FINDING THE BEST SPLIT (4 points)
 # =============================================================================
 
 def find_best_split(X, y, feature_idx, impurity_func=gini_impurity):
@@ -212,7 +212,7 @@ def find_best_feature_and_split(X, y, impurity_func=gini_impurity):
 
 
 # =============================================================================
-# PART 4: DECISION STUMP
+# PART 4: DECISION STUMP (4 points)
 # =============================================================================
 
 class DecisionStump:
@@ -554,7 +554,8 @@ give similar results in practice?
 
 2. Overfitting (1 point)
 Based on your depth analysis plot, at what depth does overfitting begin to appear? How can
-you tell from the training vs. validation accuracy curves?
+you tell from the training vs. validation accuracy curves? Why do we choose the depth
+using the validation set instead of the test set?
 
 3. Feature Importance (1 point)
 Which features are most important for classifying Iris species according to your tree? Does
@@ -568,10 +569,6 @@ you about how separable the Iris classes are?
 Look at your tree visualization. Could you explain the tree’s decision-making process to
 someone without ML knowledge? Write a 2–3 sentence explanation of how the tree classifies
 an Iris flower.
-
-6. Data Splitting Strategy (1 point)
-Why did we use THREE data splits (train/validation/test) instead of just two (train/test)?
-What could go wrong if we used the test set to choose our tree depth?
 
     """)
 

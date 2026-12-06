@@ -24,11 +24,11 @@ The goal is to help you see ML not just as code, but as a set of interconnected 
 | `module_5/` | Probability & Naive Bayes | `hw_naive_bayes_skeleton.py` |
 | `module_6/` | Model evaluation | `hw_evaluation_skeleton.py` |
 | `module_7/` | Decision trees | `hw_decision_trees_skeleton.py` |
-| `module_8/` | Ensembles & AdaBoost | `hw_adaboost.py` |
+| `module_8/` | Ensembles & AdaBoost | `hw_adaboost_skeleton.py` |
 | `module_9/` | Cross-validation & hyperparameter tuning | `hw_cross_validation_skeleton.py` |
 | `module_10/` | Feature engineering & PCA | `hw_feature_pca_skeleton.py` |
 | `module_11/` | Support vector machines | `hw_svm_skeleton.py` |
-| `module_12/` | Neural networks | `hw_neural_networks.py` |
+| `module_12/` | Neural networks | `hw_neural_networks_skeleton.py` |
 | `module_13/` | K-Means clustering | `hw_kmeans_skeleton.py` |
 
 Lecture slides and assignment handouts are posted on Canvas.
