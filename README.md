@@ -27,7 +27,7 @@ The goal is to help you see ML not just as code, but as a set of interconnected 
 | `module_8/` | Ensembles & AdaBoost | `hw_adaboost.py` |
 | `module_9/` | Cross-validation & hyperparameter tuning | `hw_cross_validation_skeleton.py` |
 | `module_10/` | Feature engineering & PCA | `hw_feature_pca_skeleton.py` |
-| `module_11/` | Support vector machines | `svm_skeleton.py` |
+| `module_11/` | Support vector machines | `hw_svm_skeleton.py` |
 | `module_12/` | Neural networks | `hw_neural_networks.py` |
 | `module_13/` | K-Means clustering | `hw_kmeans_skeleton.py` |
 
